@@ -43,3 +43,11 @@ Compression uses `java.util.zip.Deflater`, which is backed by the platform's zli
 The header layout and compression scheme were verified against devkitPro's
 reference [`wiiload` source](https://github.com/devkitPro/wiiload/blob/master/source/main.c)
 rather than reimplemented from memory.
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
