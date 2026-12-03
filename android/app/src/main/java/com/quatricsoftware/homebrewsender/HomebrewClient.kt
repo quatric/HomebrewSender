@@ -88,13 +88,15 @@ object HomebrewClient {
         host: String, port: Int, progress: (SendProgress) -> Unit,
     ) = withContext(Dispatchers.IO) {
         val argBuffer = wiiloadArgumentBuffer(fileName, arguments)
+        // The header's length field is 16 bits; a longer buffer would desync the stream.
+        if (argBuffer.size > 0xFFFF) throw SendException("The arguments are too long (65535 bytes at most).")
         val compressed = deflate(fileData)
 
         val header = ByteArrayOutputStream(16).apply {
             write("HAXX".toByteArray(Charsets.US_ASCII))
             write(VERSION_MAJOR)
             write(VERSION_MINOR)
-            writeBE16(minOf(argBuffer.size, 0xFFFF))
+            writeBE16(argBuffer.size)
             writeBE32(compressed.size)
             writeBE32(fileData.size)
         }.toByteArray()

@@ -11,6 +11,7 @@ final class WiiloadClient {
         case invalidAddress
         case connectionFailed(String)
         case compressionFailed
+        case argumentsTooLong
 
         var errorDescription: String? {
             switch self {
@@ -20,6 +21,8 @@ final class WiiloadClient {
                 return "Connection failed: \(message)"
             case .compressionFailed:
                 return "Could not compress the file for sending."
+            case .argumentsTooLong:
+                return "The arguments are too long (65535 bytes at most)."
             }
         }
     }
@@ -57,6 +60,7 @@ final class WiiloadClient {
         }
         let host = host.trimmingCharacters(in: .whitespaces)
         let argBuffer = Self.argumentBuffer(fileName: fileName, arguments: arguments)
+        guard argBuffer.count <= Int(UInt16.max) else { throw SendError.argumentsTooLong }
 
         let compressed: Data
         do {
@@ -69,7 +73,7 @@ final class WiiloadClient {
         header.append(contentsOf: Array("HAXX".utf8))
         header.append(Self.versionMajor)
         header.append(Self.versionMinor)
-        header.append(contentsOf: bigEndianBytes(UInt16(min(argBuffer.count, Int(UInt16.max)))))   // argument buffer length
+        header.append(contentsOf: bigEndianBytes(UInt16(argBuffer.count)))   // argument buffer length
         header.append(contentsOf: bigEndianBytes(UInt32(compressed.count)))
         header.append(contentsOf: bigEndianBytes(UInt32(fileData.count)))
 
@@ -78,31 +82,8 @@ final class WiiloadClient {
         let connection = NWConnection(host: endpoint, port: nwPort, using: params)
         self.connection = connection
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            var didResume = false
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    if !didResume {
-                        didResume = true
-                        continuation.resume()
-                    }
-                case .failed(let error):
-                    if !didResume {
-                        didResume = true
-                        continuation.resume(throwing: SendError.connectionFailed(error.localizedDescription))
-                    }
-                case .cancelled:
-                    if !didResume {
-                        didResume = true
-                        continuation.resume(throwing: SendError.connectionFailed("Connection cancelled."))
-                    }
-                default:
-                    break
-                }
-            }
-            connection.start(queue: .global(qos: .userInitiated))
-        }
+        defer { connection.cancel(); self.connection = nil }  // also on a failed send
+        try await connect(connection)
 
         progress(.connecting)
 
@@ -112,8 +93,6 @@ final class WiiloadClient {
         try await sendAll(argBuffer, on: connection)
 
         progress(.finished)
-        connection.cancel()
-        self.connection = nil
     }
 
     func cancel() {
@@ -175,6 +154,7 @@ final class WiiloadClient {
 
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
         self.connection = connection
+        defer { connection.cancel(); self.connection = nil }
         try await connect(connection)
         progress(.connecting)
 
@@ -224,8 +204,6 @@ final class WiiloadClient {
         try await sendAll(tail, on: connection)
 
         progress(.finished)
-        connection.cancel()
-        self.connection = nil
     }
 
     private func connect(_ connection: NWConnection) async throws {
@@ -237,6 +215,8 @@ final class WiiloadClient {
                 case .ready:
                     didResume = true; continuation.resume()
                 case .failed(let error):
+                    didResume = true; continuation.resume(throwing: SendError.connectionFailed(error.localizedDescription))
+                case .waiting(let error):  // no route or refused: NWConnection would retry forever
                     didResume = true; continuation.resume(throwing: SendError.connectionFailed(error.localizedDescription))
                 case .cancelled:
                     didResume = true; continuation.resume(throwing: SendError.connectionFailed("Connection cancelled."))
