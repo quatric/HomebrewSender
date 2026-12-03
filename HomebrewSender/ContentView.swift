@@ -44,6 +44,7 @@ struct ContentView: View {
                         ForEach(Platform.allCases) { p in Text(p.label).tag(p) }
                     }
                     .pickerStyle(.segmented)
+                    .disabled(status.isBusy || isScanning)
                 }
 
                 Section("\(settings.platform.label) Address") {
@@ -60,7 +61,7 @@ struct ContentView: View {
                             Text(isScanning ? "Scanning…" : "Scan for \(settings.platform.label)")
                         }
                     }
-                    .disabled(isScanning || status.isBusy)
+                    .disabled(isScanning || status.isBusy || !(1...65535).contains(settings.port))
                 }
 
                 Section("File") {
@@ -168,7 +169,7 @@ struct ContentView: View {
                 Button("Download") {
                     let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
-                          scheme == "http" || scheme == "https" else {
+                          (scheme == "http" || scheme == "https"), !(url.host ?? "").isEmpty else {
                         errorMessage = "Enter a valid http(s) URL."
                         status = .failure
                         return
@@ -226,6 +227,7 @@ struct ContentView: View {
     }
 
     private func loadFile(from url: URL) {
+        guard !status.isBusy else { return }
         status = .idle
         errorMessage = nil
         Task {
@@ -245,18 +247,22 @@ struct ContentView: View {
         selectedFileName = ""
         selectedFileSize = 0
         sharedFileURL = nil
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("shared", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
     }
 
     private func setSelection(data: Data, name: String, source: URL?) {
+        let sanitized = name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "\\", with: "_")
+        let safeName = (sanitized.isEmpty || sanitized == "." || sanitized == "..") ? "file" : sanitized
         selectedFileData = data
         selectedFileURL = source
-        selectedFileName = name
+        selectedFileName = safeName
         selectedFileSize = data.count
         // Keep a temp copy so the loaded file can be shared from inside the app.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("shared", isDirectory: true)
         try? FileManager.default.removeItem(at: dir)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let copy = dir.appendingPathComponent(name)
+        let copy = dir.appendingPathComponent(safeName)
         sharedFileURL = (try? data.write(to: copy)) != nil ? copy : nil
     }
 
@@ -277,41 +283,44 @@ struct ContentView: View {
     }
 
     private func sendFile() async {
-        guard let data = selectedFileData else { return }
+        guard !status.isBusy,
+              let data = selectedFileData,
+              let port = UInt16(exactly: settings.port), port > 0 else { return }
         errorMessage = nil
         status = .connecting
 
         do {
             let onProgress: (WiiloadClient.Progress) -> Void = { progress in
                 Task { @MainActor in
+                    guard status.isBusy else { return }
                     switch progress {
                     case .connecting:
                         status = .connecting
                     case .sending(let fraction):
                         status = .sending(fraction)
                     case .finished:
-                        status = .success
-                        clearSelection()
+                        break
                     }
                 }
             }
             if settings.platform.usesLinkProtocol {
                 try await client.sendLink(fileData: data, fileName: selectedFileName, platform: settings.platform,
                                           arguments: settings.arguments, to: settings.lastIPAddress,
-                                          port: UInt16(settings.port), progress: onProgress)
+                                          port: port, progress: onProgress)
             } else {
                 try await client.send(fileData: data, fileName: selectedFileName, arguments: settings.arguments,
-                                      to: settings.lastIPAddress, port: UInt16(settings.port), progress: onProgress)
+                                      to: settings.lastIPAddress, port: port, progress: onProgress)
             }
+            status = .success
+            clearSelection()
         } catch {
-            await MainActor.run {
-                errorMessage = error.localizedDescription
-                status = .failure
-            }
+            errorMessage = error.localizedDescription
+            status = .failure
         }
     }
 
     private func downloadFile(from url: URL) async {
+        guard !status.isBusy else { return }
         isDownloading = true
         errorMessage = nil
         status = .idle
@@ -331,10 +340,12 @@ struct ContentView: View {
     }
 
     private func scan() async {
+        guard !isScanning, !status.isBusy,
+              let port = UInt16(exactly: settings.port), port > 0 else { return }
         isScanning = true
         errorMessage = nil
         status = .idle
-        let found = await WiiloadClient.scan(port: UInt16(settings.port))
+        let found = await WiiloadClient.scan(port: port)
         isScanning = false
         if let found {
             settings.lastIPAddress = found
@@ -352,6 +363,7 @@ struct ContentView: View {
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
+    @State private var portText = ""
 
     var body: some View {
         NavigationStack {
@@ -360,8 +372,15 @@ struct SettingsView: View {
                     TextField("Arguments", text: $settings.arguments)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                    TextField("Port", value: $settings.port, format: .number.grouping(.never))
+                    TextField("Port", text: $portText)
                         .keyboardType(.numberPad)
+                        .onChange(of: portText) { newValue in
+                            let digits = String(newValue.filter(\.isNumber).prefix(5))
+                            if digits != newValue { portText = digits }
+                            if let parsed = Int(digits), (1...65535).contains(parsed) {
+                                settings.port = parsed
+                            }
+                        }
                 } header: {
                     Text("\(settings.platform.protocolName)")
                 } footer: {
@@ -378,6 +397,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .onAppear { portText = String(settings.port) }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

@@ -21,7 +21,11 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
             ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         var top = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController
         while let presented = top?.presentedViewController { top = presented }
-        top?.present(picker, animated: true)
+        guard let top else {
+            current = nil
+            return
+        }
+        top.present(picker, animated: true)
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {

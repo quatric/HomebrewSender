@@ -149,7 +149,7 @@ fun MainScreen(vm: MainViewModel) {
                             selected = settings.platform == p,
                             onClick = { settings.updatePlatform(p) },
                             shape = SegmentedButtonDefaults.itemShape(i, Platform.entries.size),
-                            enabled = !vm.status.isBusy,
+                            enabled = !vm.status.isBusy && !vm.isScanning,
                         ) { Text(p.label, maxLines = 1) }
                     }
                 }
@@ -166,7 +166,7 @@ fun MainScreen(vm: MainViewModel) {
                 )
                 OutlinedButton(
                     onClick = { vm.scan() },
-                    enabled = !vm.isScanning && !vm.status.isBusy,
+                    enabled = !vm.isScanning && !vm.status.isBusy && settings.port in 1..65535,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (vm.isScanning) SmallSpinner() else Icon(Icons.Default.Search, null)
@@ -359,7 +359,7 @@ private fun SettingsDialog(settings: AppSettings, onDismiss: () -> Unit) {
                     onValueChange = { v ->
                         val digits = v.filter(Char::isDigit).take(5)
                         portText = digits
-                        digits.toIntOrNull()?.let { settings.updatePort(it) }
+                        digits.toIntOrNull()?.takeIf { it in 1..65535 }?.let { settings.updatePort(it) }
                     },
                     label = { Text("Port") },
                     isError = portText.toIntOrNull()?.let { it !in 1..65535 } ?: true,

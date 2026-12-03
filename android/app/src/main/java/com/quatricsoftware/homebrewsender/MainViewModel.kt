@@ -99,6 +99,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadFile(uri: Uri) {
+        if (status.isBusy) return
         resetStatus()
         viewModelScope.launch {
             try {
@@ -130,6 +131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun download(urlText: String) {
+        if (status.isBusy) return
         val trimmed = urlText.trim()
         val url = try {
             URL(trimmed).takeIf { it.protocol.equals("http", true) || it.protocol.equals("https", true) }
@@ -167,7 +169,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val data = conn.inputStream.use { it.readBytes() }
             var name = conn.getHeaderField("Content-Disposition")?.let(::filenameFromDisposition)
                 ?: conn.url.path.substringAfterLast('/').let {
-                    try { URLDecoder.decode(it, "UTF-8") } catch (_: Exception) { it }
+                    try { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") } catch (_: Exception) { it }
                 }
             if (name.isBlank() || name == "/") name = "download"
             return data to name
@@ -178,14 +180,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun filenameFromDisposition(header: String): String? {
         Regex("""filename\*\s*=\s*(?:UTF-8'')?([^;]+)""", RegexOption.IGNORE_CASE).find(header)?.let {
-            return try { URLDecoder.decode(it.groupValues[1].trim('"', ' '), "UTF-8") } catch (_: Exception) { null }
+            return try {
+                URLDecoder.decode(it.groupValues[1].trim('"', ' ').replace("+", "%2B"), "UTF-8")
+                    .substringAfterLast('/')
+                    .takeIf { name -> name.isNotBlank() }
+            } catch (_: Exception) {
+                null
+            }
         }
         return Regex("""filename\s*=\s*"?([^";]+)"?""", RegexOption.IGNORE_CASE).find(header)
             ?.groupValues?.get(1)?.trim()?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
     }
 
     private suspend fun setSelection(data: ByteArray, name: String) {
-        val safeName = name.replace('/', '_').ifBlank { "file" }
+        val sanitized = name.replace('/', '_').replace('\\', '_')
+        val safeName = if (sanitized.isBlank() || sanitized == "." || sanitized == "..") "file" else sanitized
         fileData = data
         fileName = safeName
         fileSize = data.size
@@ -218,6 +227,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun send() {
+        if (status.isBusy) return
         val data = fileData ?: return
         val platform = settings.platform
         val name = fileName
@@ -253,6 +263,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun scan() {
+        if (isScanning || status.isBusy) return
         isScanning = true
         resetStatus()
         val platform = settings.platform

@@ -250,6 +250,7 @@ object HomebrewClient {
 
     /** Scans the local subnet for a listener on [port]. Returns the first match. */
     suspend fun scan(port: Int, timeoutMs: Int = 1500): String? = withContext(Dispatchers.IO) {
+        if (port !in 1..65535) return@withContext null
         val hosts = localSubnetHosts()
         if (hosts.isEmpty()) return@withContext null
         val found = AtomicReference<String?>(null)

@@ -54,11 +54,11 @@ final class WiiloadClient {
 
     func send(fileData: Data, fileName: String, arguments: String, to host: String, port: UInt16,
               progress: @escaping (Progress) -> Void) async throws {
-        guard !host.trimmingCharacters(in: .whitespaces).isEmpty,
+        let host = host.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty,
               let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw SendError.invalidAddress
         }
-        let host = host.trimmingCharacters(in: .whitespaces)
         let argBuffer = Self.argumentBuffer(fileName: fileName, arguments: arguments)
         guard argBuffer.count <= Int(UInt16.max) else { throw SendError.argumentsTooLong }
 
@@ -69,23 +69,28 @@ final class WiiloadClient {
             throw SendError.compressionFailed
         }
 
+        guard let compressedSize = UInt32(exactly: compressed.count),
+              let uncompressedSize = UInt32(exactly: fileData.count) else {
+            throw SendError.connectionFailed("File is too large for wiiload.")
+        }
+
         var header = Data()
         header.append(contentsOf: Array("HAXX".utf8))
         header.append(Self.versionMajor)
         header.append(Self.versionMinor)
         header.append(contentsOf: bigEndianBytes(UInt16(argBuffer.count)))   // argument buffer length
-        header.append(contentsOf: bigEndianBytes(UInt32(compressed.count)))
-        header.append(contentsOf: bigEndianBytes(UInt32(fileData.count)))
+        header.append(contentsOf: bigEndianBytes(compressedSize))
+        header.append(contentsOf: bigEndianBytes(uncompressedSize))
 
-        let endpoint = NWEndpoint.Host(host)
-        let params = NWParameters.tcp
-        let connection = NWConnection(host: endpoint, port: nwPort, using: params)
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
         self.connection = connection
-
-        defer { connection.cancel(); self.connection = nil }  // also on a failed send
-        try await connect(connection)
+        defer {
+            connection.cancel()
+            if self.connection === connection { self.connection = nil }
+        }
 
         progress(.connecting)
+        try await connect(connection)
 
         try await sendAll(header, on: connection)
         try await sendChunked(compressed, on: connection, progress: progress)
@@ -154,20 +159,26 @@ final class WiiloadClient {
 
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
         self.connection = connection
-        defer { connection.cancel(); self.connection = nil }
-        try await connect(connection)
+        defer {
+            connection.cancel()
+            if self.connection === connection { self.connection = nil }
+        }
         progress(.connecting)
+        try await connect(connection)
 
         let nameBytes = Data(fileName.utf8)
+        guard let nameLen = UInt32(exactly: nameBytes.count),
+              let fileLen = UInt32(exactly: fileData.count) else {
+            throw SendError.connectionFailed("File is too large for \(platform.protocolName).")
+        }
         var head = Data()
-        head.append(contentsOf: le32(UInt32(nameBytes.count)))
+        head.append(contentsOf: le32(nameLen))
         head.append(nameBytes)
-        head.append(contentsOf: le32(UInt32(fileData.count)))
+        head.append(contentsOf: le32(fileLen))
         try await sendAll(head, on: connection)
 
         let status = try await receiveInt32LE(on: connection)
         if status != 0 {
-            connection.cancel()
             let reason: String
             switch status {
             case -1: reason = "the console couldn't create the file"
@@ -276,12 +287,11 @@ final class WiiloadClient {
         let network = b.ip & mask
         let broadcast = network | ~mask
         guard broadcast > network + 1 else { return [] }
-        var hosts: [String] = []
         // Probe neighbours of our own address first: consoles often get nearby DHCP leases.
-        for h in (network + 1)..<broadcast where h != b.ip {
-            hosts.append("\(h >> 24).\((h >> 16) & 255).\((h >> 8) & 255).\(h & 255)")
-        }
-        return hosts
+        return ((network + 1)..<broadcast)
+            .filter { $0 != b.ip }
+            .sorted { abs(Int64($0) - Int64(b.ip)) < abs(Int64($1) - Int64(b.ip)) }
+            .map { h in "\(h >> 24).\((h >> 16) & 255).\((h >> 8) & 255).\(h & 255)" }
     }
 
     /// Scans the local subnet for a listener on `port`. Returns the first match.
@@ -311,25 +321,29 @@ final class WiiloadClient {
     private static func probe(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let lock = NSLock()
-            var done = false
-            func finish(_ ok: Bool) {
-                lock.lock(); defer { lock.unlock() }
-                guard !done else { return }
-                done = true
-                connection.cancel()
-                continuation.resume(returning: ok)
-            }
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready: finish(true)
-                case .failed, .cancelled: finish(false)
-                default: break
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                let lock = NSLock()
+                var done = false
+                func finish(_ ok: Bool) {
+                    lock.lock(); defer { lock.unlock() }
+                    guard !done else { return }
+                    done = true
+                    connection.cancel()
+                    continuation.resume(returning: ok)
                 }
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready: finish(true)
+                    case .failed, .cancelled: finish(false)
+                    default: break
+                    }
+                }
+                connection.start(queue: .global(qos: .utility))
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish(false) }
             }
-            connection.start(queue: .global(qos: .utility))
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish(false) }
+        } onCancel: {
+            connection.cancel()
         }
     }
 }
