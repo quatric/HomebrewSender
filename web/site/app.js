@@ -70,12 +70,15 @@ function progress(frac, label) {
 // One WebSocket per job. Text frames are JSON replies and events; binary frames
 // are bytes from the console (or a fetched file).
 class Bridge {
-  static async open() {
+  // A connection that neither opens nor fails is usually the browser asking
+  // whether this site may reach devices on the local network.
+  static async open(ms = 0) {
     const ws = new WebSocket(BRIDGE);
     ws.binaryType = "arraybuffer";
     await new Promise((ok, bad) => {
       ws.onopen = ok;
       ws.onerror = () => bad(new Error("bridge"));
+      if (ms) setTimeout(() => { if (ws.readyState === 0) { bad(new Error("waiting")); ws.close(); } }, ms);
     });
     return new Bridge(ws);
   }
@@ -147,18 +150,25 @@ class Bridge {
   close() { try { this.ws.close(); } catch {} }
 }
 
-let bridgeOK = false;
-async function checkBridge() {
-  try {
-    const b = await Bridge.open();
-    const r = await b.request({ op: "hello" });
-    b.close();
-    bridgeOK = !!r.ok;
-  } catch { bridgeOK = false; }
-  $("#bridge").dataset.state = bridgeOK ? "on" : "off";
-  $("#bridge-text").textContent = bridgeOK ? "Bridge running" : "Bridge not running";
-  $("#setup").open = !bridgeOK && !store.get("seenSetup", false) ? true : $("#setup").open;
-  return bridgeOK;
+let bridgeOK = false, checking = null;
+function checkBridge() {
+  checking ??= (async () => {
+    let state = "off";
+    try {
+      const b = await Bridge.open(3000);
+      const r = await b.request({ op: "hello" });
+      b.close();
+      state = r.ok ? "on" : "off";
+    } catch (e) { state = e.message === "waiting" ? "ask" : "off"; }
+    bridgeOK = state === "on";
+    $("#bridge").dataset.state = state;
+    $("#bridge-text").textContent = { on: "Bridge running", off: "Bridge not running", ask: "Allow local network access" }[state];
+    $("#bridge").title = state === "ask" ? "Your browser is asking whether this site may reach devices on your network: allow it so the page can talk to the bridge" : "The bridge carries the data to your console";
+    if (!bridgeOK && !store.get("seenSetup", false)) $("#setup").open = true;
+    checking = null;
+    return bridgeOK;
+  })();
+  return checking;
 }
 $("#bridge").onclick = () => { $("#setup").open = true; $("#setup").scrollIntoView({ behavior: "smooth" }); };
 $("#setup").ontoggle = () => { if ($("#setup").open) store.set("seenSetup", true); };
@@ -167,6 +177,7 @@ setInterval(() => { if (!busy && document.visibilityState === "visible") checkBr
 
 async function needBridge() {
   if (await checkBridge()) return true;
+  if ($("#bridge").dataset.state === "ask") { status("Your browser is asking whether this site may use devices on your local network. Allow it, then try again.", "fail"); return false; }
   status("Start the bridge on this computer first (see below), then try again.", "fail");
   $("#setup").open = true;
   $("#setup").scrollIntoView({ behavior: "smooth" });
