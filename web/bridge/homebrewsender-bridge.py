@@ -118,7 +118,7 @@ class Handler(socketserver.BaseRequestHandler):
 
     def recv_message(self):
         """(opcode, payload) of the next whole message; answers pings itself."""
-        parts, first_op = [], None
+        parts, first_op, total = [], None, 0
         while True:
             b0, b1 = self.read_exact(2)
             fin, op = b0 & 0x80, b0 & 0x0F
@@ -127,13 +127,15 @@ class Handler(socketserver.BaseRequestHandler):
                 n = struct.unpack(">H", self.read_exact(2))[0]
             elif n == 127:
                 n = struct.unpack(">Q", self.read_exact(8))[0]
-            if n > MAX_MESSAGE:
+            total += n
+            if n > MAX_MESSAGE or total > MAX_MESSAGE:
                 raise ConnectionError("message too large")
             mask = self.read_exact(4) if b1 & 0x80 else None
-            data = bytearray(self.read_exact(n))
-            if mask:
-                for i in range(len(data)):
-                    data[i] ^= mask[i & 3]
+            data = self.read_exact(n)
+            if mask and n:
+                # XOR the whole payload at once; a per-byte loop takes minutes on a big file
+                key = (mask * (n // 4 + 1))[:n]
+                data = (int.from_bytes(data, "big") ^ int.from_bytes(key, "big")).to_bytes(n, "big")
             if op == 0x9:
                 self.send_frame(0xA, bytes(data))
                 continue
