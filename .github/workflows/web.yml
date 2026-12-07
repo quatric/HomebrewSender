@@ -19,6 +19,7 @@ concurrency:
 jobs:
   bridge:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: windows-latest, name: homebrewsender-bridge-windows.exe }
@@ -34,7 +35,7 @@ jobs:
         shell: bash
         run: |
           pip install -q pyinstaller
-          pyinstaller -q --onefile --console --name homebrewsender-bridge web/bridge/homebrewsender-bridge.py
+          pyinstaller --log-level WARN --onefile --console --name homebrewsender-bridge web/bridge/homebrewsender-bridge.py
           mkdir out
           case "${{ matrix.name }}" in
             *.exe) cp dist/homebrewsender-bridge.exe "out/${{ matrix.name }}" ;;
