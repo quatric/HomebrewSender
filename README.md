@@ -2,7 +2,7 @@
 
 A small iOS and Android app (Wii, Wii U, 3DS and Switch) for sending `.dol` / `.elf` homebrew builds to a Wii or Wii U
 running the Homebrew Channel (or any other [wiiload](https://github.com/devkitPro/wiiload)
-listener) over your local network — no need for a laptop in the room.
+listener) over your local network, with no need for a laptop in the room.
 
 ## Features
 
@@ -13,9 +13,17 @@ listener) over your local network — no need for a laptop in the room.
 - Enter the console's IP address (remembered between launches)
 - Pick a `.dol`/`.elf` from Files, or send one straight from Safari/AirDrop/etc. via "Open In"
 - Implements the real wiiload TCP protocol (port 4299): `HAXX` header + zlib-compressed
-  payload, using the system's real zlib (`compress2`) linked via a bridging header —
+  payload, using the system's real zlib (`compress2`) linked via a bridging header,
   not a reimplementation
 - Light/Dark/System appearance toggle
+
+## Web version
+
+[homebrewsender.quatricsoftware.com](https://homebrewsender.quatricsoftware.com) sends from any computer's browser. Web
+pages can't open the TCP connections these protocols use, so a small bridge (`web/bridge/homebrewsender-bridge.py`,
+standard library only, also built as a one-file program for Windows, macOS and Linux) runs on the computer and passes
+the bytes along; the page builds and compresses the stream itself. The bridge listens on `127.0.0.1:4300`, answers only
+that site (and pages served from the computer itself), and connects only to private network addresses.
 
 ## Requirements
 

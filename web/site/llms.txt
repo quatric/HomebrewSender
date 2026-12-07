@@ -1,0 +1,16 @@
+# Homebrew Sender
+
+> Free, open-source tool that sends homebrew builds to a Nintendo console over the local network: .dol/.elf to a Wii, .elf/.rpx/.wuhb to a Wii U (wiiload, port 4299, Homebrew Channel or Homebrew Launcher), .3dsx to a 3DS (3dslink, port 17491, Homebrew Launcher NetLoader) and .nro to a Switch (nxlink, port 28280, Homebrew Menu NetLoader). Available as this web page, an iOS app and an Android app.
+
+## How the web version works
+
+- The page reads the file, compresses it with zlib and builds the wiiload or netloader stream itself, in the browser.
+- Web pages can't open plain TCP connections, so a small bridge program runs on the user's computer (Windows, macOS, Linux, or a Python 3 script) and passes the bytes to the console. It listens on 127.0.0.1 port 4300, answers only this site, and connects only to private network addresses.
+- Scan finds a console listening on the chosen port among the computer's neighbouring addresses.
+- Files can also be fetched from a link. Nothing is uploaded to any server.
+
+## Links
+
+- Web version: https://homebrewsender.quatricsoftware.com/
+- Source, iOS and Android apps: https://github.com/quatric/HomebrewSender
+- Author: https://quatricsoftware.com/

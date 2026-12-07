@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homebrew Sender: send homebrew to your Wii, Wii U, 3DS or Switch from the browser</title>
+<meta name="description" content="Send .dol, .elf, .3dsx and .nro homebrew to a Wii, Wii U, 3DS or Switch over your network, straight from the browser. Free and open source, using wiiload, 3dslink and nxlink.">
+<meta name="keywords" content="wiiload, 3dslink, nxlink, Homebrew Channel, Homebrew Launcher, Homebrew Menu, netloader, send dol, send elf, 3dsx, nro, Wii homebrew, Switch homebrew">
+<link rel="canonical" href="https://homebrewsender.quatricsoftware.com/">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#1677e5">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Homebrew Sender">
+<meta property="og:description" content="Send homebrew to your Wii, Wii U, 3DS or Switch over your network, straight from the browser.">
+<meta property="og:url" content="https://homebrewsender.quatricsoftware.com/">
+<meta property="og:image" content="https://homebrewsender.quatricsoftware.com/icon.png">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebApplication","name":"Homebrew Sender","url":"https://homebrewsender.quatricsoftware.com/","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser), with a small bridge on Windows, macOS or Linux; also iOS and Android apps","offers":{"@type":"Offer","price":"0"},"isAccessibleForFree":true,"license":"https://github.com/quatric/HomebrewSender","codeRepository":"https://github.com/quatric/HomebrewSender","author":{"@type":"Person","name":"quatric","url":"https://quatricsoftware.com/"},"description":"Sends homebrew builds to a Wii or Wii U running the Homebrew Channel (wiiload), a 3DS (3dslink) or a Switch (nxlink) over the local network, from the browser."},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Why does the web version need a bridge?","acceptedAnswer":{"@type":"Answer","text":"Consoles listen for plain TCP connections (wiiload, 3dslink, nxlink), and web pages are not allowed to open those. The bridge is a small program that runs on your computer and passes the bytes along; the page builds and compresses everything itself."}},
+{"@type":"Question","name":"Which files can I send?","acceptedAnswer":{"@type":"Answer","text":".dol and .elf to a Wii, .elf, .rpx or .wuhb to a Wii U through wiiload, .3dsx to a 3DS and .nro to a Switch."}}
+]}
+]}
+</script>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="" width="44" height="44">
+  <div class="brand">
+    <h1>Homebrew Sender</h1>
+    <p>Send homebrew to your console over your network, from the browser.</p>
+  </div>
+  <button id="bridge" class="pill" data-state="off" title="The bridge carries the data to your console"><span class="dot"></span><span id="bridge-text">Checking the bridge…</span></button>
+  <button id="theme" class="icon-btn" aria-label="Appearance"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20V2z"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+</header>
+
+<main>
+  <form id="send-form" class="card" autocomplete="off">
+    <div class="field">
+      <span class="label" id="console-label">Console</span>
+      <div id="console" class="seg" role="group" aria-labelledby="console-label">
+        <button type="button" data-p="wii">Wii</button>
+        <button type="button" data-p="wiiu">Wii U</button>
+        <button type="button" data-p="3ds">3DS</button>
+        <button type="button" data-p="nx">Switch</button>
+      </div>
+      <p id="hint" class="hint"></p>
+    </div>
+
+    <div class="field">
+      <label class="label" for="ip">IP address</label>
+      <div class="row">
+        <input id="ip" inputmode="decimal" placeholder="e.g. 192.168.1.42" spellcheck="false">
+        <button type="button" id="scan" class="secondary">Scan</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">File</span>
+      <div id="drop" class="drop" role="button" tabindex="0">
+        <strong>Drop a file here</strong> or click to choose
+        <small>.dol .elf (Wii) · .elf .rpx .wuhb (Wii U) · .3dsx (3DS) · .nro (Switch)</small>
+      </div>
+      <div id="file" class="file" hidden>
+        <span id="file-name"></span><span id="file-size" class="muted"></span>
+        <button type="button" id="remove" class="link">Remove</button>
+      </div>
+      <input type="file" id="file-input" hidden>
+    </div>
+
+    <details class="more">
+      <summary>Arguments and port</summary>
+      <div class="field">
+        <label class="label" for="args">Arguments</label>
+        <input id="args" placeholder="passed to the program, separated by spaces" spellcheck="false">
+      </div>
+      <div class="field">
+        <label class="label" for="port">Port</label>
+        <input id="port" type="number" min="1" max="65535">
+        <p id="proto" class="hint"></p>
+      </div>
+    </details>
+
+    <button id="send" class="primary big" disabled>Send</button>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="status" class="status" role="status" hidden></p>
+  </form>
+
+  <form id="url-form" class="card slim">
+    <label class="label" for="url">Or get the file from a link</label>
+    <div class="row">
+      <input id="url" type="url" placeholder="https://example.com/boot.dol" spellcheck="false">
+      <button class="secondary">Download</button>
+    </div>
+  </form>
+
+  <details id="setup" class="card">
+    <summary><h2>Set up the bridge (once)</h2></summary>
+    <p>Consoles wait for plain network connections (wiiload, 3dslink, nxlink), and browsers don't let web pages open those. The <strong>bridge</strong> is a small program for this computer that passes the data along. The page does the rest: it reads, compresses and sends the file itself, so nothing goes through a server.</p>
+    <ol>
+      <li>Download the bridge for this computer and run it. Leave its window open while you send.
+        <div class="dl">
+          <a id="dl-win" class="button" href="bridge/homebrewsender-bridge-windows.exe" download>Windows</a>
+          <a id="dl-mac" class="button" href="bridge/homebrewsender-bridge-macos.zip" download>macOS</a>
+          <a id="dl-linux" class="button" href="bridge/homebrewsender-bridge-linux" download>Linux</a>
+          <a class="button" href="bridge/homebrewsender-bridge.py" download>Python script</a>
+        </div>
+        <small class="muted">With Python 3 installed, the script works anywhere: <code>python3 homebrewsender-bridge.py</code>. On macOS, open the app with right-click › Open the first time; on Linux, make it executable with <code>chmod +x</code>.</small>
+      </li>
+      <li>Come back here: the light at the top turns green. If your browser asks whether this site may use devices on your local network, allow it.</li>
+      <li>Pick your console, press <strong>Scan</strong> (or type its IP address), choose a file and press <strong>Send</strong>.</li>
+    </ol>
+    <p class="muted">The bridge only listens on this computer (port 4300), only answers this page, and only connects to addresses on your local network.</p>
+  </details>
+
+  <section class="card about">
+    <h2>What is Homebrew Sender?</h2>
+    <p>Homebrew Sender sends homebrew builds to a console over your local network, the way <code>wiiload</code>, <code>3dslink</code> and <code>nxlink</code> do from a command line: a Wii or Wii U in the Homebrew Channel or Homebrew Launcher, a 3DS in the Homebrew Launcher's NetLoader, or a Switch in the Homebrew Menu's NetLoader. It is also an app for <a href="https://github.com/quatric/HomebrewSender">iOS and Android</a>, so you don't need a computer in the room at all.</p>
+    <h3>Questions</h3>
+    <dl>
+      <dt>Does my file get uploaded anywhere?</dt>
+      <dd>No. The page reads the file in your browser and sends it through the bridge on your computer straight to the console.</dd>
+      <dt>Scan finds nothing.</dt>
+      <dd>Check that the console is waiting for a connection (the hint under Console says how) and on the same network as this computer. Scan tries every address that shares the first three numbers of this computer's own; the console's IP address is also shown on its screen.</dd>
+      <dt>It says the connection failed.</dt>
+      <dd>The console stops listening once it starts a program or leaves the menu. Open the loader again and resend.</dd>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  Homebrew Sender is free and open source: <a href="https://github.com/quatric/HomebrewSender">quatric/HomebrewSender</a>. More from <a href="https://quatricsoftware.com/">quatric software</a>, including <a href="https://nintoolbox.quatricsoftware.com/">nintoolbox</a> and <a href="https://mobipeg.quatricsoftware.com/">mobipeg</a>. Contact: <a href="mailto:quatricsoftware@gmail.com">quatricsoftware@gmail.com</a> · <a href="https://discord.gg/GDsUqK498S">Discord</a>. Not affiliated with Nintendo.
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

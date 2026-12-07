@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://homebrewsender.quatricsoftware.com/sitemap.xml
