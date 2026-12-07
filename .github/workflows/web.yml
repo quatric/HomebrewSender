@@ -60,6 +60,10 @@ jobs:
         run: |
           cp web/bridge/homebrewsender-bridge.py web/site/bridge/
           rm -f web/site/zz-test*
+          # the CDN keeps scripts and styles for hours: give each deploy fresh URLs
+          v=${GITHUB_SHA::8}
+          sed -i "s#src=\"app.js\"#src=\"app.js?v=$v\"#; s#href=\"style.css\"#href=\"style.css?v=$v\"#" web/site/index.html
+          grep -o '[a-z]*\.\(js\|css\)?v=[0-9a-f]*' web/site/index.html
           ls -la web/site web/site/bridge
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
