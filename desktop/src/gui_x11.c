@@ -75,6 +75,8 @@ enum { XK_BackSpace = 0xff08, XK_Tab = 0xff09, XK_Return = 0xff0d, XK_Escape = 0
     X(int, XDefaultScreen, (Display *)) \
     X(Window, XRootWindow, (Display *, int)) \
     X(int, XDefaultDepth, (Display *, int)) \
+    X(void *, XDefaultVisual, (Display *, int)) \
+    X(unsigned long, XDefaultColormap, (Display *, int)) \
     X(Window, XCreateSimpleWindow, (Display *, Window, int, int, unsigned, unsigned, unsigned, unsigned long, unsigned long)) \
     X(int, XMapWindow, (Display *, Window)) \
     X(int, XSelectInput, (Display *, Window, long)) \
@@ -122,6 +124,33 @@ static int load_x11(void)
     return 0;
 }
 
+/* ---- Xft: the same anti-aliased system sans font as other desktop programs, loaded at
+   run time; without it the server's core "fixed" font is used ---- */
+
+typedef struct { unsigned short red, green, blue, alpha; } XRenderColor;
+typedef struct { unsigned long pixel; XRenderColor color; } XftColor;
+typedef struct { unsigned short width, height; short x, y, xOff, yOff; } XGlyphInfo;
+typedef struct { int ascent, descent, height, max_advance_width; } XftFont; /* leading fields only */
+typedef struct _XftDraw XftDraw;
+
+static XftFont *(*p_XftFontOpenName)(Display *, int, const char *);
+static XftDraw *(*p_XftDrawCreate)(Display *, XID, void *, unsigned long);
+static void (*p_XftDrawStringUtf8)(XftDraw *, const XftColor *, XftFont *, int, int, const unsigned char *, int);
+static void (*p_XftTextExtentsUtf8)(Display *, XftFont *, const unsigned char *, int, XGlyphInfo *);
+
+static int load_xft(void)
+{
+    void *h = dlopen("libXft.so.2", RTLD_NOW);
+    if (!h)
+        return -1;
+    if (!(*(void **)&p_XftFontOpenName = dlsym(h, "XftFontOpenName")) ||
+        !(*(void **)&p_XftDrawCreate = dlsym(h, "XftDrawCreate")) ||
+        !(*(void **)&p_XftDrawStringUtf8 = dlsym(h, "XftDrawStringUtf8")) ||
+        !(*(void **)&p_XftTextExtentsUtf8 = dlsym(h, "XftTextExtentsUtf8")))
+        return -1;
+    return 0;
+}
+
 /* ---- state ---- */
 
 #define W 480
@@ -133,6 +162,9 @@ typedef struct { int x, y, w, h; } rect_t;
 
 static struct {
     Display *dpy;
+    XftFont *xf;
+    XftDraw *xd;
+    int asc, desc;
     int scr;
     Window wnd, root;
     GC gc;
@@ -533,10 +565,45 @@ static void collect(void)
 
 static unsigned long rgb(int r, int g, int b) { return ((unsigned long)r << 16) | ((unsigned long)g << 8) | (unsigned long)b; }
 
+/* width in pixels of the first n bytes of s (the whole string for n < 0) */
+static int tw(const char *s, int n)
+{
+    XGlyphInfo gi;
+    if (n < 0)
+        n = (int)strlen(s);
+    if (!G.xf)
+        return n * CW;
+    if (n == 0)
+        return 0;
+    p_XftTextExtentsUtf8(G.dpy, G.xf, (const unsigned char *)s, n, &gi);
+    return gi.xOff;
+}
+
+/* the most bytes of s (at most n) that fit in maxw pixels */
+static int fit(const char *s, int n, int maxw)
+{
+    int k = 0;
+    while (k < n && tw(s, k + 1) <= maxw)
+        k++;
+    return k;
+}
+
 static void text(int x, int y, const char *s, int n, unsigned long col)
 {
+    if (n < 0)
+        n = (int)strlen(s);
+    if (G.xf) {
+        XftColor c;
+        c.pixel = col;
+        c.color.red = (unsigned short)(((col >> 16) & 255) * 257);
+        c.color.green = (unsigned short)(((col >> 8) & 255) * 257);
+        c.color.blue = (unsigned short)((col & 255) * 257);
+        c.color.alpha = 0xffff;
+        p_XftDrawStringUtf8(G.xd, &c, G.xf, x, y, (const unsigned char *)s, n);
+        return;
+    }
     p_XSetForeground(G.dpy, G.gc, col);
-    p_XDrawString(G.dpy, G.buf, G.gc, x, y, s, n < 0 ? (int)strlen(s) : n);
+    p_XDrawString(G.dpy, G.buf, G.gc, x, y, s, n);
 }
 
 static void box(rect_t r, unsigned long fill, unsigned long edge)
@@ -549,26 +616,28 @@ static void box(rect_t r, unsigned long fill, unsigned long edge)
 
 static void button(int i, const char *label, int on, int enabled)
 {
-    int tw = (int)strlen(label) * CW;
+    int w = tw(label, -1);
     box(G.btn[i], on ? rgb(70, 110, 170) : rgb(70, 70, 76), rgb(110, 110, 118));
-    text(G.btn[i].x + (G.btn[i].w - tw) / 2, G.btn[i].y + G.btn[i].h / 2 + 5, label, -1,
+    text(G.btn[i].x + (G.btn[i].w - w) / 2, G.btn[i].y + G.btn[i].h / 2 + (G.asc - G.desc) / 2, label, -1,
          enabled ? rgb(235, 235, 235) : rgb(130, 130, 130));
 }
 
-/* wraps s into lines of at most cols characters, drawn from (x, y) */
-static void paragraph(int x, int y, const char *s, int cols, int max_lines, unsigned long col)
+/* wraps s into lines at most maxw pixels wide, drawn from (x, y) */
+static void paragraph(int x, int y, const char *s, int maxw, int max_lines, unsigned long col)
 {
     int line = 0;
     while (*s && line < max_lines) {
         int n = (int)strlen(s), k;
-        if (n > cols) {
-            n = cols;
+        if (tw(s, n) > maxw) {
+            n = fit(s, n, maxw);
             for (k = n; k > 0 && s[k] != ' '; k--)
                 ;
             if (k > 0)
                 n = k;
+            else if (n == 0)
+                n = 1;
         }
-        text(x, y + line * 14, s, n, col);
+        text(x, y + line * (G.asc + G.desc + 2), s, n, col);
         s += n;
         while (*s == ' ')
             s++;
@@ -589,7 +658,7 @@ static void draw(void)
     text(16, 33, "Console", -1, dim);
     for (i = 0; i < HBS_NCONSOLES; i++)
         button(B_C0 + i, HBS_CONSOLES[i].label, G.console == i, 1);
-    paragraph(16, 66, HBS_CONSOLES[G.console].hint, 76, 2, dim);
+    paragraph(16, 66, HBS_CONSOLES[G.console].hint, 448, 2, dim);
 
     text(16, 108, "IP address", -1, dim);
     text(16, 142, "Port", -1, dim);
@@ -597,16 +666,17 @@ static void draw(void)
     text(16, 216, "File", -1, dim);
     text(16, 256, "Link", -1, dim);
     for (i = 0; i < F_COUNT; i++) {
-        int cols = (G.fld[i].r.w - 8) / CW, cx;
+        int fw = G.fld[i].r.w - 8, cx, n;
         if (G.fld[i].cur < G.fld[i].off)
             G.fld[i].off = G.fld[i].cur;
-        if (G.fld[i].cur - G.fld[i].off > cols)
-            G.fld[i].off = G.fld[i].cur - cols;
+        while (G.fld[i].off < G.fld[i].cur &&
+               tw(G.fld[i].text + G.fld[i].off, G.fld[i].cur - G.fld[i].off) > fw)
+            G.fld[i].off++;
+        n = fit(G.fld[i].text + G.fld[i].off, G.fld[i].len - G.fld[i].off, fw);
         box(G.fld[i].r, rgb(24, 24, 28), G.focus == i ? rgb(90, 140, 210) : rgb(100, 100, 108));
-        text(G.fld[i].r.x + 4, G.fld[i].r.y + 16, G.fld[i].text + G.fld[i].off,
-             G.fld[i].len - G.fld[i].off > cols ? cols : G.fld[i].len - G.fld[i].off, fg);
+        text(G.fld[i].r.x + 4, G.fld[i].r.y + G.fld[i].r.h / 2 + (G.asc - G.desc) / 2, G.fld[i].text + G.fld[i].off, n, fg);
         if (G.focus == i) {
-            cx = G.fld[i].r.x + 4 + (G.fld[i].cur - G.fld[i].off) * CW;
+            cx = G.fld[i].r.x + 4 + tw(G.fld[i].text + G.fld[i].off, G.fld[i].cur - G.fld[i].off);
             p_XSetForeground(G.dpy, G.gc, rgb(240, 240, 240));
             p_XFillRectangle(G.dpy, G.buf, G.gc, cx, G.fld[i].r.y + 5, 1, 14);
         }
@@ -622,7 +692,7 @@ static void draw(void)
         else if (n < 1048576) snprintf(sz, sizeof sz, "%.1f KB", n / 1024.0);
         else snprintf(sz, sizeof sz, "%.1f MB", n / 1048576.0);
         snprintf(t, sizeof t, "%s  (%s)", G.name, sz);
-        text(100, 216, t, 41, fg);
+        text(100, 216, t, fit(t, (int)strlen(t), 252), fg);
     } else {
         text(100, 216, "Drop a file here, or choose one", -1, dim);
     }
@@ -636,7 +706,7 @@ static void draw(void)
     pthread_mutex_lock(&G.mu);
     snprintf(t, sizeof t, "%s", G.status);
     pthread_mutex_unlock(&G.mu);
-    paragraph(16, 320, t, 74, 4, fg);
+    paragraph(16, 320, t, 448, 4, fg);
     button(B_SEND, "Send", 1, idle && G.data != NULL);
 
     p_XCopyArea(G.dpy, G.buf, G.wnd, G.gc, 0, 0, W, H, 0, 0);
@@ -771,7 +841,10 @@ static void click(XButtonEvent *e)
         return;
     for (i = 0; i < F_COUNT; i++)
         if (inside(G.fld[i].r, e->x, e->y)) {
-            int c = (e->x - G.fld[i].r.x - 4) / CW + G.fld[i].off;
+            int c = G.fld[i].off, px = e->x - G.fld[i].r.x - 4;
+            while (c < G.fld[i].len && (tw(G.fld[i].text + G.fld[i].off, c + 1 - G.fld[i].off) +
+                                        tw(G.fld[i].text + G.fld[i].off, c - G.fld[i].off)) / 2 < px)
+                c++;
             G.focus = i;
             G.fld[i].cur = c < 0 ? 0 : c > G.fld[i].len ? G.fld[i].len : c;
             G.dirty = 1;
@@ -961,6 +1034,17 @@ int main(int argc, char **argv)
     G.buf = p_XCreatePixmap(G.dpy, G.wnd, W, H, (unsigned)p_XDefaultDepth(G.dpy, G.scr));
     G.gc = p_XCreateGC(G.dpy, G.wnd, 0, NULL);
     p_XSetFont(G.dpy, G.gc, p_XLoadFont(G.dpy, "fixed"));
+    G.asc = 10; G.desc = 3;
+    if (!getenv("HOMEBREWSENDER_CORE_FONT") && load_xft() == 0) {
+        /* the system's default sans, at the size other toolkits use for controls */
+        G.xf = p_XftFontOpenName(G.dpy, G.scr, "sans-serif:size=10");
+        if (G.xf) {
+            G.xd = p_XftDrawCreate(G.dpy, G.buf, p_XDefaultVisual(G.dpy, G.scr), p_XDefaultColormap(G.dpy, G.scr));
+            G.asc = G.xf->ascent; G.desc = G.xf->descent;
+        }
+        if (!G.xd)
+            G.xf = NULL;
+    }
     G.wm_protocols = p_XInternAtom(G.dpy, "WM_PROTOCOLS", 0);
     G.wm_delete = p_XInternAtom(G.dpy, "WM_DELETE_WINDOW", 0);
     G.clipboard = p_XInternAtom(G.dpy, "CLIPBOARD", 0);

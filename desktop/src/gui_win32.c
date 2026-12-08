@@ -8,6 +8,7 @@
 #undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0501
 #include <winsock2.h>
+#include <stddef.h>
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
@@ -33,6 +34,24 @@ enum { WM_PROGRESS = WM_APP + 1, WM_SENT, WM_SCANNED, WM_DOWNLOADED };
 
 static HWND g_wnd, g_console, g_hint, g_ip, g_scan, g_port, g_args, g_file, g_choose, g_url, g_download, g_bar, g_status, g_send;
 static HFONT g_font;
+
+/* the system's message font (Segoe UI on Vista and later, Tahoma on XP), like other desktop programs */
+static HFONT message_font(void)
+{
+    NONCLIENTMETRICSW m;
+    HFONT f = NULL;
+    memset(&m, 0, sizeof m);
+    m.cbSize = sizeof m;
+    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0)) {
+        /* Windows XP's structure is shorter, without the padded border */
+        m.cbSize = (UINT)offsetof(NONCLIENTMETRICSW, iPaddedBorderWidth);
+        if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, m.cbSize, &m, 0))
+            m.cbSize = 0;
+    }
+    if (m.cbSize)
+        f = CreateFontIndirectW(&m.lfMessageFont);
+    return f ? f : (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+}
 static unsigned char *g_data;
 static size_t g_len;
 static char g_name[260 * 3]; /* UTF-8 */
@@ -578,7 +597,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     icc.dwSize = sizeof icc;
     icc.dwICC = ICC_STANDARD_CLASSES | ICC_PROGRESS_CLASS;
     InitCommonControlsEx(&icc);
-    g_font = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+    g_font = message_font();
 
     memset(&wc, 0, sizeof wc);
     wc.lpfnWndProc = wndproc;
