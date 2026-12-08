@@ -42,12 +42,9 @@ static HFONT message_font(void)
     HFONT f = NULL;
     memset(&m, 0, sizeof m);
     m.cbSize = sizeof m;
-    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0)) {
-        /* Windows XP's structure is shorter, without the padded border */
-        m.cbSize = (UINT)offsetof(NONCLIENTMETRICSW, iPaddedBorderWidth);
-        if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, m.cbSize, &m, 0))
-            m.cbSize = 0;
-    }
+    /* built for Windows XP, so the structure is XP's size, which Vista and later accept too */
+    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0))
+        m.cbSize = 0;
     if (m.cbSize)
         f = CreateFontIndirectW(&m.lfMessageFont);
     return f ? f : (HFONT)GetStockObject(DEFAULT_GUI_FONT);
