@@ -38,6 +38,18 @@ Pushing a tag such as `v1.1.0` builds the app on Linux, macOS (universal) and Wi
 `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`. The macOS build is ad-hoc signed,
 not notarized: the first time, open it with right-click › Open.
 
+### Older Macs (PowerPC, Mac OS X 10.3.9 to 10.8)
+
+`HomebrewSender-macos-legacy-ppc-i386-app.zip` on the Releases page holds **Homebrew Sender Legacy**, the same sender for
+older Macs: PowerPC (G3, G4, G5) on Mac OS X 10.3.9 or later and Intel on 10.4 or later. It is a native Cocoa app
+(`legacy/`, plain C and Objective-C, no web view), because the regular app needs macOS 10.13. Drag a file onto the window
+or use "Open With"; downloading from a link works for `http` links only. Its protocol code (`legacy/src/hbs_core.c`) has
+native tests against mock wiiload, 3dslink and nxlink listeners (`make -C legacy test`), and `legacy/scripts/build-legacy-mac.sh`
+cross-builds the app in the `powerpc-apple-darwin8` toolchain
+(`ghcr.io/variantxyz/gcc-powerpc-apple-darwin8:build-gcc-14.2-MacOSXSDK10.4u`, with clang added), as the release workflow
+does. It checks that the PowerPC slice only uses what Mac OS X 10.3.9 has. The app is not signed: open it with
+right-click › Open.
+
 ## Requirements
 
 - iOS: Xcode 15+, iOS 16+

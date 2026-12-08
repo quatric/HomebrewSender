@@ -1,6 +1,6 @@
 [package]
 name = "homebrew-sender"
-version = "1.1.0"
+version = "1.1.1"
 description = "Send homebrew to a Wii, Wii U, 3DS or Switch over your network"
 authors = ["quatric"]
 edition = "2021"
