@@ -19,39 +19,45 @@ listener) over your local network, with no need for a laptop in the room.
 
 ## Desktop apps
 
-**Windows and Linux** use a [Tauri](https://tauri.app) app: the window is plain HTML/JS (`desktop/ui`) and the network side
-is Rust (`desktop/src-tauri/src`), which opens the TCP connections to the console itself and implements wiiload, 3dslink
-and nxlink, using `flate2` for the zlib stream. Nothing is uploaded anywhere. Get an installer from the
-[Releases](https://github.com/quatric/HomebrewSender/releases) page.
-
-```sh
-cd desktop
-npm install
-npm run dev                          # run it
-npm run build                        # installers in src-tauri/target/release/bundle
-(cd src-tauri && cargo test)         # protocol tests against mock wiiload/3dslink/nxlink listeners
-```
-
-On Linux the build needs `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`.
-
-**macOS** uses a native Cocoa app (`macos/`, plain C and Objective-C, no web view), so it can run on much older Macs than
-a web view allows, as in [DazzleRecorder](https://github.com/quatric/DazzleRecorder):
+Native apps for macOS, Windows and Linux, in the way of [DazzleRecorder](https://github.com/quatric/DazzleRecorder) and
+[mobipeg](https://github.com/quatric/mobipeg): one portable C core (`desktop/src/hbs_core.c`: wiiload, 3dslink and nxlink,
+a Wi-Fi scan, and its own zlib compressor, so nothing else is linked) with a native window per system and no web view.
+Nothing is uploaded anywhere. Get a download from the [Releases](https://github.com/quatric/HomebrewSender/releases) page:
 
 | Download | Runs on |
 |---|---|
-| `HomebrewSender-macos-universal-app.zip` | Universal 2 (Intel and Apple silicon), macOS 10.9 or later |
-| `HomebrewSender-macos-legacy-ppc-i386-app.zip` | PowerPC (G3, G4, G5) on Mac OS X 10.3.9 or later, Intel on 10.4 or later: **Homebrew Sender Legacy** |
+| `HomebrewSender-macos-universal-app.zip` | Cocoa, Universal 2 (Intel and Apple silicon), macOS 10.9 or later |
+| `HomebrewSender-macos-legacy-ppc-i386-app.zip` | Cocoa, PowerPC (G3, G4, G5) on Mac OS X 10.3.9 or later, Intel on 10.4 or later: **Homebrew Sender Legacy** |
+| `HomebrewSender-<x86_64, x86, aarch64>-windows-setup.exe` | Win32 installer; x86 and x86_64 run on Windows XP and later |
+| `HomebrewSender-<x86_64, x86, aarch64>-windows-gnu.zip` | the same app without an installer |
+| `HomebrewSender-<target>-linux-gnu.tar.gz` / `-linux-musl.tar.gz` | X11 (also on Wayland through XWayland), x86_64, x86, aarch64 and armhf |
 
-Drag a file onto the window or use "Open With"; downloading from a link works for `http` links only. The protocol code
-(`macos/src/hbs_core.c`) has native tests against mock wiiload, 3dslink and nxlink listeners (`make -C macos test`).
-`macos/scripts/build-macos.sh` builds the Universal 2 app with Xcode's command line tools, and
-`macos/scripts/build-legacy-mac.sh` cross-builds the legacy app in the `powerpc-apple-darwin8` toolchain
-(`ghcr.io/variantxyz/gcc-powerpc-apple-darwin8:build-gcc-14.2-MacOSXSDK10.4u`, with clang added), as the release workflow
-does; it checks that the PowerPC slice only uses what Mac OS X 10.3.9 has. The apps are ad-hoc signed, not notarized: open
-them with right-click › Open the first time.
+Drag a file onto the window or pick one; downloading from a link works for `http` links only. The macOS apps are ad-hoc
+signed, not notarized: open them with right-click › Open the first time. The Linux app asks for files with `zenity` or
+`kdialog`.
 
-Pushing a tag such as `v1.1.1` builds everything with GitHub Actions (`.github/workflows/desktop.yml`) and publishes the
-installers and zips as a release.
+### Updates
+
+The apps check the newest GitHub release when they start, offer it, download the archive for their platform, verify it
+against the release's `SHA256SUMS.txt` (an update without a matching checksum is refused), swap it in and relaunch. Where
+that cannot work, they open the release page. Set `HOMEBREWSENDER_NO_UPDATE_CHECK=1` to turn the check off.
+
+### Building
+
+```sh
+make -C desktop test                       # protocol, zlib and updater tests (mock wiiload/3dslink/nxlink listeners)
+desktop/scripts/build-macos.sh             # Universal 2 app, with Xcode's command line tools
+desktop/scripts/build-legacy-mac.sh        # PowerPC and Intel app, in the powerpc-apple-darwin8 toolchain
+desktop/scripts/build-all.sh <targets>     # Windows and Linux, cross-built with zig or llvm-mingw
+```
+
+The legacy app is built in `ghcr.io/variantxyz/gcc-powerpc-apple-darwin8:build-gcc-14.2-MacOSXSDK10.4u` (with clang
+added), as the release workflow does; it checks that the PowerPC slice only uses what Mac OS X 10.3.9 has. The Windows
+build uses llvm-mingw's msvcrt toolchain and checks that the programs do not need the Universal CRT or any API Windows XP
+lacks.
+
+Pushing a tag such as `v1.2.0` builds everything with GitHub Actions (`.github/workflows/desktop.yml`) and publishes the
+installers, zips and `SHA256SUMS.txt` as a release.
 
 ## Requirements
 

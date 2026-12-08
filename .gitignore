@@ -4,7 +4,4 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 .swiftpm/
-desktop/node_modules/
-desktop/src-tauri/target/
-desktop/src-tauri/gen/
-macos/build/
+desktop/build/

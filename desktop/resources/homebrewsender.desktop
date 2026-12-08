@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Homebrew Sender
+Comment=Send homebrew to a Wii, Wii U, 3DS or Switch
+Exec=HomebrewSender %f
+Icon=homebrewsender
+Terminal=false
+Categories=Development;Utility;
