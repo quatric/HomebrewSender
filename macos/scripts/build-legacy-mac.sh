@@ -7,7 +7,7 @@
 #   ghcr.io/variantxyz/gcc-powerpc-apple-darwin8:build-gcc-14.2-MacOSXSDK10.4u
 # (GCC 14 for PowerPC, cctools' ld64 for both CPUs, the 10.4u SDK), with clang
 # for the i386 slice added (apt-get install clang curl xz-utils zip):
-#   VERSION=1.2.3 legacy/scripts/build-legacy-mac.sh      into legacy/build/out
+#   VERSION=1.2.3 macos/scripts/build-legacy-mac.sh      into macos/build/out
 set -e
 cd "$(dirname "$0")/.."
 TOP=$PWD

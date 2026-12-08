@@ -17,12 +17,11 @@ listener) over your local network, with no need for a laptop in the room.
   not a reimplementation
 - Light/Dark/System appearance toggle
 
-## Desktop app (Linux, macOS, Windows)
+## Desktop apps
 
-The same sender for a computer: pick your console, press Scan (or type its IP address), drop in a file and press Send.
-It is a [Tauri](https://tauri.app) app: the window is plain HTML/JS (`desktop/ui`) and the network side is Rust
-(`desktop/src-tauri/src`), which opens the TCP connections to the console itself and implements wiiload, 3dslink and
-nxlink, using `flate2` for the zlib stream. Nothing is uploaded anywhere. Get an installer from the
+**Windows and Linux** use a [Tauri](https://tauri.app) app: the window is plain HTML/JS (`desktop/ui`) and the network side
+is Rust (`desktop/src-tauri/src`), which opens the TCP connections to the console itself and implements wiiload, 3dslink
+and nxlink, using `flate2` for the zlib stream. Nothing is uploaded anywhere. Get an installer from the
 [Releases](https://github.com/quatric/HomebrewSender/releases) page.
 
 ```sh
@@ -33,22 +32,26 @@ npm run build                        # installers in src-tauri/target/release/bu
 (cd src-tauri && cargo test)         # protocol tests against mock wiiload/3dslink/nxlink listeners
 ```
 
-Pushing a tag such as `v1.1.0` builds the app on Linux, macOS (universal) and Windows with GitHub Actions
-(`.github/workflows/desktop.yml`) and publishes the installers as a release. On Linux the build needs
-`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`. The macOS build is ad-hoc signed,
-not notarized: the first time, open it with right-click › Open.
+On Linux the build needs `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`.
 
-### Older Macs (PowerPC, Mac OS X 10.3.9 to 10.8)
+**macOS** uses a native Cocoa app (`macos/`, plain C and Objective-C, no web view), so it can run on much older Macs than
+a web view allows, as in [DazzleRecorder](https://github.com/quatric/DazzleRecorder):
 
-`HomebrewSender-macos-legacy-ppc-i386-app.zip` on the Releases page holds **Homebrew Sender Legacy**, the same sender for
-older Macs: PowerPC (G3, G4, G5) on Mac OS X 10.3.9 or later and Intel on 10.4 or later. It is a native Cocoa app
-(`legacy/`, plain C and Objective-C, no web view), because the regular app needs macOS 10.13. Drag a file onto the window
-or use "Open With"; downloading from a link works for `http` links only. Its protocol code (`legacy/src/hbs_core.c`) has
-native tests against mock wiiload, 3dslink and nxlink listeners (`make -C legacy test`), and `legacy/scripts/build-legacy-mac.sh`
-cross-builds the app in the `powerpc-apple-darwin8` toolchain
+| Download | Runs on |
+|---|---|
+| `HomebrewSender-macos-universal-app.zip` | Universal 2 (Intel and Apple silicon), macOS 10.9 or later |
+| `HomebrewSender-macos-legacy-ppc-i386-app.zip` | PowerPC (G3, G4, G5) on Mac OS X 10.3.9 or later, Intel on 10.4 or later: **Homebrew Sender Legacy** |
+
+Drag a file onto the window or use "Open With"; downloading from a link works for `http` links only. The protocol code
+(`macos/src/hbs_core.c`) has native tests against mock wiiload, 3dslink and nxlink listeners (`make -C macos test`).
+`macos/scripts/build-macos.sh` builds the Universal 2 app with Xcode's command line tools, and
+`macos/scripts/build-legacy-mac.sh` cross-builds the legacy app in the `powerpc-apple-darwin8` toolchain
 (`ghcr.io/variantxyz/gcc-powerpc-apple-darwin8:build-gcc-14.2-MacOSXSDK10.4u`, with clang added), as the release workflow
-does. It checks that the PowerPC slice only uses what Mac OS X 10.3.9 has. The app is not signed: open it with
-right-click › Open.
+does; it checks that the PowerPC slice only uses what Mac OS X 10.3.9 has. The apps are ad-hoc signed, not notarized: open
+them with right-click › Open the first time.
+
+Pushing a tag such as `v1.1.1` builds everything with GitHub Actions (`.github/workflows/desktop.yml`) and publishes the
+installers and zips as a release.
 
 ## Requirements
 

@@ -1,9 +1,9 @@
 name: Desktop
 
-# Tests the protocol code on every push and pull request, and cross-builds the
-# legacy macOS app (PowerPC and Intel, Mac OS X 10.3 to 10.8). Pushing a tag like
-# v1.1.0 also builds the app for Linux, macOS and Windows and publishes it
-# as a release, with the legacy app attached.
+# Tests the protocol code on every push and pull request, and builds the native
+# macOS apps: Universal 2 for macOS 10.9 and later, and a PowerPC and Intel app for
+# Mac OS X 10.3 to 10.8. Pushing a tag like v1.1.1 also builds the Tauri app for
+# Linux and Windows and publishes everything as a release.
 on:
   push:
     branches: [main]
@@ -30,12 +30,33 @@ jobs:
           workspaces: desktop/src-tauri
       - run: cargo test --locked
 
-  legacy-test:
+  macos-test:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
-      - run: make -C legacy test
+      - run: make -C macos test
+
+  # Universal 2 (Intel + Apple silicon), macOS 10.9 and later
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: make -C macos test
+      - name: Build
+        run: VERSION=$(case $GITHUB_REF in (refs/tags/v*) echo ${GITHUB_REF_NAME#v} ;; (*) echo 0.0.0-dev ;; esac) macos/scripts/build-macos.sh
+      - name: Check Universal 2 and macOS 10.9
+        run: |
+          f="macos/build/native/out/Homebrew Sender.app/Contents/MacOS/HomebrewSender"
+          case $(lipo -info "$f") in *x86_64*arm64*) ;; *) echo "$f is not Universal 2" >&2; exit 1 ;; esac
+          otool -arch x86_64 -l "$f" | grep -A2 LC_VERSION_MIN_MACOSX | grep -q 'version 10.9'
+          codesign -v "macos/build/native/out/Homebrew Sender.app"
+      - name: Package
+        run: |
+          mkdir out
+          ditto -c -k --keepParent "macos/build/native/out/Homebrew Sender.app" out/HomebrewSender-macos-universal-app.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: out/* }
 
   # Mac OS X 10.3.9 to 10.8 on PowerPC and Intel, cross-built with GCC 14 for PowerPC and cctools' ld64
   macos-legacy:
@@ -45,23 +66,23 @@ jobs:
       - uses: actions/checkout@v4
       - run: apt-get update && apt-get install -y clang curl xz-utils zip
       - name: Build
-        run: VERSION=$(case $GITHUB_REF in (refs/tags/v*) echo ${GITHUB_REF_NAME#v} ;; (*) echo 0.0.0-dev ;; esac) legacy/scripts/build-legacy-mac.sh
+        run: VERSION=$(case $GITHUB_REF in (refs/tags/v*) echo ${GITHUB_REF_NAME#v} ;; (*) echo 0.0.0-dev ;; esac) macos/scripts/build-legacy-mac.sh
       - name: Check PowerPC and i386
         run: |
           T=powerpc-apple-darwin8
-          f="legacy/build/out/Homebrew Sender Legacy.app/Contents/MacOS/HomebrewSender"
+          f="macos/build/out/Homebrew Sender Legacy.app/Contents/MacOS/HomebrewSender"
           case $($T-lipo -info "$f") in *ppc*i386*) ;; *) echo "$f is not PowerPC + i386" >&2; exit 1 ;; esac
           $T-otool -arch ppc -l "$f" | grep -A2 LC_VERSION_MIN_MACOSX | grep -q 'version 10.3'
       - name: Package
         run: |
           mkdir out
-          cd legacy/build/out
+          cd macos/build/out
           zip -qry "$GITHUB_WORKSPACE/out/HomebrewSender-macos-legacy-ppc-i386-app.zip" "Homebrew Sender Legacy.app"
       - uses: actions/upload-artifact@v4
         with: { name: macos-legacy, path: out/* }
 
   build:
-    needs: [test, legacy-test]
+    needs: [test, macos-test]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
@@ -70,7 +91,6 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-22.04, args: "" }
-          - { os: macos-latest, args: "--target universal-apple-darwin" }
           - { os: windows-latest, args: "" }
     runs-on: ${{ matrix.os }}
     steps:
@@ -84,8 +104,6 @@ jobs:
         with:
           node-version: lts/*
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: desktop/src-tauri
@@ -99,7 +117,7 @@ jobs:
           projectPath: desktop
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('Homebrew Sender {0}', github.ref_name) || '' }}
-          releaseBody: "Desktop app for Linux, macOS and Windows. Download the installer for your system below."
+          releaseBody: "Windows and Linux installers, and the macOS apps (Universal 2 for macOS 10.9 and later, and a PowerPC and Intel app for Mac OS X 10.3 to 10.8). Download the one for your system below."
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
@@ -111,8 +129,8 @@ jobs:
           path: desktop/src-tauri/target/**/release/bundle/**/*
           if-no-files-found: warn
 
-  publish-legacy:
-    needs: [build, macos-legacy]
+  publish-macos:
+    needs: [build, macos, macos-legacy]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -120,8 +138,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: macos-legacy
+          pattern: macos*
+          merge-multiple: true
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" HomebrewSender-macos-legacy-ppc-i386-app.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$GITHUB_REF_NAME" HomebrewSender-macos-*.zip --clobber --repo "$GITHUB_REPOSITORY"
