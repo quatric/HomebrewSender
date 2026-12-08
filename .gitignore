@@ -4,4 +4,6 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 .swiftpm/
-web/site/zz-test*
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Lets the app window listen for progress events",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

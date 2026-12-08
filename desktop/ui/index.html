@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homebrew Sender</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="theme-color" content="#1677e5">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";</script>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="" width="44" height="44">
+  <div class="brand">
+    <h1>Homebrew Sender</h1>
+    <p>Send homebrew to your console over your network.</p>
+  </div>
+  <button id="theme" class="icon-btn" aria-label="Appearance"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20V2z"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+</header>
+
+<main>
+  <form id="send-form" class="card" autocomplete="off">
+    <div class="field">
+      <span class="label" id="console-label">Console</span>
+      <div id="console" class="seg" role="group" aria-labelledby="console-label">
+        <button type="button" data-p="wii">Wii</button>
+        <button type="button" data-p="wiiu">Wii U</button>
+        <button type="button" data-p="3ds">3DS</button>
+        <button type="button" data-p="nx">Switch</button>
+      </div>
+      <p id="hint" class="hint"></p>
+    </div>
+
+    <div class="field">
+      <label class="label" for="ip">IP address</label>
+      <div class="row">
+        <input id="ip" inputmode="decimal" placeholder="e.g. 192.168.1.42" spellcheck="false">
+        <button type="button" id="scan" class="secondary">Scan</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label">File</span>
+      <div id="drop" class="drop" role="button" tabindex="0">
+        <strong>Drop a file here</strong> or click to choose
+        <small>.dol .elf (Wii) · .elf .rpx .wuhb (Wii U) · .3dsx (3DS) · .nro (Switch)</small>
+      </div>
+      <div id="file" class="file" hidden>
+        <span id="file-name"></span><span id="file-size" class="muted"></span>
+        <button type="button" id="remove" class="link">Remove</button>
+      </div>
+      <input type="file" id="file-input" hidden>
+    </div>
+
+    <details class="more">
+      <summary>Arguments and port</summary>
+      <div class="field">
+        <label class="label" for="args">Arguments</label>
+        <input id="args" placeholder="passed to the program, separated by spaces" spellcheck="false">
+      </div>
+      <div class="field">
+        <label class="label" for="port">Port</label>
+        <input id="port" type="number" min="1" max="65535">
+        <p id="proto" class="hint"></p>
+      </div>
+    </details>
+
+    <button id="send" class="primary big" disabled>Send</button>
+    <progress id="bar" max="1" value="0" hidden></progress>
+    <p id="status" class="status" role="status" hidden></p>
+  </form>
+
+  <form id="url-form" class="card slim">
+    <label class="label" for="url">Or get the file from a link</label>
+    <div class="row">
+      <input id="url" type="url" placeholder="https://example.com/boot.dol" spellcheck="false">
+      <button class="secondary">Download</button>
+    </div>
+  </form>
+
+  <section class="card about">
+    <h2>What is Homebrew Sender?</h2>
+    <p>Homebrew Sender sends homebrew builds to a console over your local network, the way <code>wiiload</code>, <code>3dslink</code> and <code>nxlink</code> do from a command line: a Wii or Wii U in the Homebrew Channel or Homebrew Launcher, a 3DS in the Homebrew Launcher's NetLoader, or a Switch in the Homebrew Menu's NetLoader. It is also available for <a href="https://github.com/quatric/HomebrewSender">iOS and Android</a>, so you don't need a computer in the room at all.</p>
+    <h3>Questions</h3>
+    <dl>
+      <dt>Does my file get uploaded anywhere?</dt>
+      <dd>No. The app reads the file on this computer and sends it straight to the console over your network.</dd>
+      <dt>Scan finds nothing.</dt>
+      <dd>Check that the console is waiting for a connection (the hint under Console says how) and on the same network as this computer (and that your firewall allows the app to use the local network). Scan tries every address that shares the first three numbers of this computer's own; the console's IP address is also shown on its screen.</dd>
+      <dt>It says the connection failed.</dt>
+      <dd>The console stops listening once it starts a program or leaves the menu. Open the loader again and resend.</dd>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  Homebrew Sender is free and open source: <a href="https://github.com/quatric/HomebrewSender">quatric/HomebrewSender</a>. More from <a href="https://quatricsoftware.com/">quatric software</a>, including <a href="https://nintoolbox.quatricsoftware.com/">nintoolbox</a> and <a href="https://mobipeg.quatricsoftware.com/">mobipeg</a>. Contact: <a href="mailto:quatricsoftware@gmail.com">quatricsoftware@gmail.com</a> · <a href="https://discord.gg/GDsUqK498S">Discord</a>. Not affiliated with Nintendo.
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

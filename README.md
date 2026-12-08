@@ -1,6 +1,6 @@
 # Homebrew Sender
 
-A small iOS and Android app (Wii, Wii U, 3DS and Switch) for sending `.dol` / `.elf` homebrew builds to a Wii or Wii U
+A small iOS, Android and desktop app (Wii, Wii U, 3DS and Switch) for sending `.dol` / `.elf` homebrew builds to a Wii or Wii U
 running the Homebrew Channel (or any other [wiiload](https://github.com/devkitPro/wiiload)
 listener) over your local network, with no need for a laptop in the room.
 
@@ -17,13 +17,26 @@ listener) over your local network, with no need for a laptop in the room.
   not a reimplementation
 - Light/Dark/System appearance toggle
 
-## Web version
+## Desktop app (Linux, macOS, Windows)
 
-[homebrewsender.quatricsoftware.com](https://homebrewsender.quatricsoftware.com) sends from any computer's browser. Web
-pages can't open the TCP connections these protocols use, so a small bridge (`web/bridge/homebrewsender-bridge.py`,
-standard library only, also built as a one-file program for Windows, macOS and Linux) runs on the computer and passes
-the bytes along; the page builds and compresses the stream itself. The bridge listens on `127.0.0.1:4300`, answers only
-that site (and pages served from the computer itself), and connects only to private network addresses.
+The same sender for a computer: pick your console, press Scan (or type its IP address), drop in a file and press Send.
+It is a [Tauri](https://tauri.app) app: the window is plain HTML/JS (`desktop/ui`) and the network side is Rust
+(`desktop/src-tauri/src`), which opens the TCP connections to the console itself and implements wiiload, 3dslink and
+nxlink, using `flate2` for the zlib stream. Nothing is uploaded anywhere. Get an installer from the
+[Releases](https://github.com/quatric/HomebrewSender/releases) page.
+
+```sh
+cd desktop
+npm install
+npm run dev                          # run it
+npm run build                        # installers in src-tauri/target/release/bundle
+(cd src-tauri && cargo test)         # protocol tests against mock wiiload/3dslink/nxlink listeners
+```
+
+Pushing a tag such as `v1.1.0` builds the app on Linux, macOS (universal) and Windows with GitHub Actions
+(`.github/workflows/desktop.yml`) and publishes the installers as a release. On Linux the build needs
+`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`. The macOS build is ad-hoc signed,
+not notarized: the first time, open it with right-click › Open.
 
 ## Requirements
 

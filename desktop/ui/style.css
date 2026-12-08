@@ -94,20 +94,12 @@ button.link { background: none; border: 0; color: var(--accent); padding: 0 4px;
 
 details.more { margin: 0 0 14px; }
 details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
-details#setup summary { cursor: pointer; }
-#setup ol { padding-left: 20px; }
-#setup li { margin-bottom: 10px; }
-.dl { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 6px; }
 
 progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--accent); }
 .status { margin: 12px 0 0; font-size: 14px; }
 .status.ok { color: var(--ok); }
 .status.fail { color: var(--fail); }
 
-.pill { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
-.pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--fail); }
-.pill[data-state="on"] .dot { background: var(--ok); }
-.pill[data-state="ask"] .dot { background: #d29922; }
 
 .about p, .about dd { color: var(--text); }
 .about dt { font-weight: 600; margin-top: 10px; }
@@ -118,5 +110,4 @@ footer { max-width: 640px; margin: 0 auto; padding: 0 16px 32px; font-size: 12px
 @media (max-width: 520px) {
   header { flex-wrap: wrap; }
   .brand { flex-basis: calc(100% - 60px); }
-  .pill { order: 3; }
-}
+  }
