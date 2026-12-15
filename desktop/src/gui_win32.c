@@ -579,8 +579,11 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, m, wp, lp);
 }
 
+#include "crashreport.h"
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
 {
+    crash_report_init();
     WNDCLASSW wc;
     INITCOMMONCONTROLSEX icc;
     RECT r = { 0, 0, 480, 396 };

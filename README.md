@@ -22,7 +22,7 @@ listener) over your local network, with no need for a laptop in the room.
 Native apps for macOS, Windows and Linux, in the way of [DazzleRecorder](https://github.com/quatric/DazzleRecorder) and
 [mobipeg](https://github.com/quatric/mobipeg): one portable C core (`desktop/src/hbs_core.c`: wiiload, 3dslink and nxlink,
 a Wi-Fi scan, and its own zlib compressor, so nothing else is linked) with a native window per system and no web view.
-Nothing is uploaded anywhere. Get a download from the [Releases](https://github.com/quatric/HomebrewSender/releases) page:
+Your files are never uploaded anywhere (see [Crash reports](#crash-reports) for the one thing that is sent). Get a download from the [Releases](https://github.com/quatric/HomebrewSender/releases) page:
 
 | Download | Runs on |
 |---|---|
@@ -59,9 +59,21 @@ lacks.
 Pushing a tag such as `v1.2.0` builds everything with GitHub Actions (`.github/workflows/desktop.yml`) and publishes the
 installers, zips and `SHA256SUMS.txt` as a release.
 
+## Crash reports
+When the app crashes, an anonymous crash report goes to the developer's [Sentry](https://sentry.io), so the crash can be fixed:
+what crashed and where, the call stack, the app's version, and the name and version of the operating system and the type of
+device. There are no file names, no console addresses, nothing from the files you send and nothing about you: no name, no
+account, no IP address is kept, no screenshots are taken and nothing is tracked while you use the app. Nothing is sent when
+nothing crashed.
+- **iOS and Android** use the Sentry SDK, in released builds only (not in builds you make yourself with the debug configuration).
+- **macOS, Windows and Linux** leave a few lines in the temporary folder when the app crashes, and the next time it starts they
+  are sent with the `curl` that comes with the system, then deleted. It needs nothing installed; on a computer without `curl`,
+  or with software too old to reach Sentry (Windows XP and 7, old Macs), nothing is sent and nothing else changes. To switch it
+  off, set the environment variable `DO_NOT_TRACK=1` (or `NO_CRASH_REPORT=1`). The code is `desktop/src/crashreport.h`.
+
 ## Requirements
 
-- iOS: Xcode 15+, iOS 16+
+- iOS: Xcode 16+, iOS 16+
 - Android: JDK 17, Android SDK 35, Android 7.0+ (API 24) device
 
 ## Building

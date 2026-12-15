@@ -585,8 +585,11 @@ static void build_menus(void)
     [NSApp setMainMenu:bar];
 }
 
+#include "crashreport.h"
+
 int main(int argc, char **argv)
 {
+    crash_report_init();
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
     AppDelegate *delegate;
     signal(SIGPIPE, SIG_IGN);

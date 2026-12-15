@@ -13,6 +13,14 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.HomebrewSender">
 
+        <!-- Crash reports: anonymous, no personal data, no screenshots, no performance tracing. -->
+        <meta-data android:name="io.sentry.dsn" android:value="https://7c27b458f5d2e4ae9dfaeee06b774b64@o107347.ingest.us.sentry.io/4512606801428480" />
+        <meta-data android:name="io.sentry.enabled" android:value="${sentryEnabled}" />
+        <meta-data android:name="io.sentry.send-default-pii" android:value="false" />
+        <meta-data android:name="io.sentry.attach-screenshot" android:value="false" />
+        <meta-data android:name="io.sentry.attach-view-hierarchy" android:value="false" />
+        <meta-data android:name="io.sentry.breadcrumbs.user-interaction" android:value="false" />
+        <meta-data android:name="io.sentry.session-tracking.enable" android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

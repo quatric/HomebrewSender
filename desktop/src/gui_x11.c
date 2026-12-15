@@ -1003,8 +1003,11 @@ static void *update_thread(void *unused)
     return NULL;
 }
 
+#include "crashreport.h"
+
 int main(int argc, char **argv)
 {
+    crash_report_init();
     long aware = 5;
     XSizeHints sh;
     int fd, i;

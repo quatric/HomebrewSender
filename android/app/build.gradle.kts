@@ -17,10 +17,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Only the released app reports crashes, not test runs.
+            manifestPlaceholders["sentryEnabled"] = "false"
+        }
         release {
+            manifestPlaceholders["sentryEnabled"] = "true"
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the debug key so CI produces an installable APK.
             signingConfig = signingConfigs.getByName("debug")
         }
@@ -49,5 +54,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("io.sentry:sentry-android:8.68.0")
     testImplementation("junit:junit:4.13.2")
 }

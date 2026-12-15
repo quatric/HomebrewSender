@@ -15,6 +15,7 @@
 		944C21DDB9E563357488845E /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4889AACD300C0057B0B5848 /* AppSettings.swift */; };
 		26CCE2426A256DE653603926 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6B6E8DF380B9FA25884D337F /* Assets.xcassets */; };
 		7EC45BDC2425BB02352C8312 /* libz.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 301B08CCDA3BE83363753AF8 /* libz.tbd */; };
+		5E7A1C0D3B2F4A6190C8D1E1 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7A1C0D3B2F4A6190C8D1E2 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +38,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7EC45BDC2425BB02352C8312 /* libz.tbd in Frameworks */,
+				5E7A1C0D3B2F4A6190C8D1E1 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -100,6 +102,9 @@
 			dependencies = (
 			);
 			name = HomebrewSender;
+			packageProductDependencies = (
+				5E7A1C0D3B2F4A6190C8D1E2 /* Sentry */,
+			);
 			productName = HomebrewSender;
 			productReference = 882FA8D7F69FD0C3EA5A7C18 /* HomebrewSender.app */;
 			productType = "com.apple.product-type.application";
@@ -128,6 +133,9 @@
 				Base,
 			);
 			mainGroup = 9D0DD283C9053CADECC09A41;
+			packageReferences = (
+				5E7A1C0D3B2F4A6190C8D1E3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
+			);
 			productRefGroup = CC4DC1FE51E6EE17E29F7DFD /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -338,6 +346,25 @@
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5E7A1C0D3B2F4A6190C8D1E3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.37.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5E7A1C0D3B2F4A6190C8D1E2 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E7A1C0D3B2F4A6190C8D1E3 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCConfigurationList section */
 		4757AB34A30A8288A4610548 /* Build configuration list for PBXProject "HomebrewSender" */ = {
