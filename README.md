@@ -63,8 +63,8 @@ installers, zips and `SHA256SUMS.txt` as a release.
 When the app crashes, an anonymous crash report goes to the developer's [Sentry](https://sentry.io), so the crash can be fixed:
 what crashed and where, the call stack, the app's version, and the name and version of the operating system and the type of
 device. There are no file names, no console addresses, nothing from the files you send and nothing about you: no name, no
-account, no IP address is kept, no screenshots are taken and nothing is tracked while you use the app. Nothing is sent when
-nothing crashed.
+account, no IP address is kept (Sentry's servers do note the country and city a report comes from), no screenshots are
+taken and nothing is tracked while you use the app. Nothing is sent when nothing crashed.
 - **iOS and Android** use the Sentry SDK, in released builds only (not in builds you make yourself with the debug configuration).
 - **macOS, Windows and Linux** leave a few lines in the temporary folder when the app crashes, and the next time it starts they
   are sent with the `curl` that comes with the system, then deleted. It needs nothing installed; on a computer without `curl`,
