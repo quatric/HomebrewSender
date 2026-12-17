@@ -6,8 +6,7 @@
 
 static void say(char *err, size_t errlen, const char *msg)
 {
-    if (err && errlen)
-        snprintf(err, errlen, "%s", msg);
+    if (err && errlen) snprintf(err, errlen, "%s", msg);
 }
 
 static int is_http(const char *url)
@@ -41,8 +40,9 @@ int hbs_http_get(const char *url, unsigned char **data, size_t *len, size_t max,
         say(err, errlen, "Could not reach the network.");
         return -1;
     }
-    h = InternetOpenUrlA(s, url, NULL, 0,
-                         INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI, 0);
+    h = InternetOpenUrlA(
+        s, url, NULL, 0,
+        INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI, 0);
     if (!h) {
         InternetCloseHandle(s);
         say(err, errlen, "Could not reach that address.");
@@ -79,8 +79,7 @@ int hbs_http_get(const char *url, unsigned char **data, size_t *len, size_t max,
     InternetCloseHandle(s);
     if (!buf) {
         buf = (unsigned char *)malloc(1);
-        if (!buf)
-            return -1;
+        if (!buf) return -1;
     }
     *data = buf;
     *len = n;
@@ -100,8 +99,7 @@ char *hbs_shell_quote(char *dst, size_t n, const char *s)
 {
     size_t o = 0;
     if (n < 3) {
-        if (n)
-            dst[0] = 0;
+        if (n) dst[0] = 0;
         return dst;
     }
     dst[o++] = '\'';
@@ -149,8 +147,7 @@ int hbs_http_get(const char *url, unsigned char **data, size_t *len, size_t max,
             buf = nb;
         }
         k = fread(buf + n, 1, cap - n, p);
-        if (!k)
-            break;
+        if (!k) break;
         n += k;
         if (n > max) {
             free(buf);

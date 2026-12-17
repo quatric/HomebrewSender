@@ -25,8 +25,8 @@ int hbs_send_wiiload(int fd, const unsigned char *data, size_t len, const char *
                      hbs_progress_fn progress, void *ctx, char *err, size_t errlen);
 
 /* netloader: is_3ds adds the sdmc:/3ds/<name> argv[0] that 3dslink sends. */
-int hbs_send_netloader(int fd, const unsigned char *data, size_t len, const char *name, const char *args,
-                       int is_3ds, hbs_progress_fn progress, void *ctx, char *err, size_t errlen);
+int hbs_send_netloader(int fd, const unsigned char *data, size_t len, const char *name, const char *args, int is_3ds,
+                       hbs_progress_fn progress, void *ctx, char *err, size_t errlen);
 
 /* Connect, send the file (proto: 0 wiiload, 1 3dslink, 2 nxlink) and close: what every GUI's Send does. */
 int hbs_send(const char *host, int port, int proto, const unsigned char *data, size_t len, const char *name,

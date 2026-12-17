@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define M32 0xffffffffUL
+#define M32       0xffffffffUL
 #define ROR(x, n) ((((x) >> (n)) | ((x) << (32 - (n)))) & M32)
 
 static const unsigned long K[64] = {
@@ -14,22 +14,28 @@ static const unsigned long K[64] = {
     0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
     0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-};
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
 
 static void block(sha256_t *c, const unsigned char *p)
 {
     unsigned long w[64], a, b, cc, d, e, f, g, h;
     int i;
     for (i = 0; i < 16; i++)
-        w[i] = ((unsigned long)p[4 * i] << 24) | ((unsigned long)p[4 * i + 1] << 16) | ((unsigned long)p[4 * i + 2] << 8) |
-               (unsigned long)p[4 * i + 3];
+        w[i] = ((unsigned long)p[4 * i] << 24) | ((unsigned long)p[4 * i + 1] << 16) |
+               ((unsigned long)p[4 * i + 2] << 8) | (unsigned long)p[4 * i + 3];
     for (i = 16; i < 64; i++) {
         unsigned long s0 = ROR(w[i - 15], 7) ^ ROR(w[i - 15], 18) ^ (w[i - 15] >> 3);
         unsigned long s1 = ROR(w[i - 2], 17) ^ ROR(w[i - 2], 19) ^ (w[i - 2] >> 10);
         w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & M32;
     }
-    a = c->h[0]; b = c->h[1]; cc = c->h[2]; d = c->h[3]; e = c->h[4]; f = c->h[5]; g = c->h[6]; h = c->h[7];
+    a = c->h[0];
+    b = c->h[1];
+    cc = c->h[2];
+    d = c->h[3];
+    e = c->h[4];
+    f = c->h[5];
+    g = c->h[6];
+    h = c->h[7];
     for (i = 0; i < 64; i++) {
         unsigned long S1 = ROR(e, 6) ^ ROR(e, 11) ^ ROR(e, 25);
         unsigned long ch = (e & f) ^ (~e & g);
@@ -37,16 +43,29 @@ static void block(sha256_t *c, const unsigned char *p)
         unsigned long S0 = ROR(a, 2) ^ ROR(a, 13) ^ ROR(a, 22);
         unsigned long mj = (a & b) ^ (a & cc) ^ (b & cc);
         unsigned long t2 = (S0 + mj) & M32;
-        h = g; g = f; f = e; e = (d + t1) & M32; d = cc; cc = b; b = a; a = (t1 + t2) & M32;
+        h = g;
+        g = f;
+        f = e;
+        e = (d + t1) & M32;
+        d = cc;
+        cc = b;
+        b = a;
+        a = (t1 + t2) & M32;
     }
-    c->h[0] = (c->h[0] + a) & M32; c->h[1] = (c->h[1] + b) & M32; c->h[2] = (c->h[2] + cc) & M32;
-    c->h[3] = (c->h[3] + d) & M32; c->h[4] = (c->h[4] + e) & M32; c->h[5] = (c->h[5] + f) & M32;
-    c->h[6] = (c->h[6] + g) & M32; c->h[7] = (c->h[7] + h) & M32;
+    c->h[0] = (c->h[0] + a) & M32;
+    c->h[1] = (c->h[1] + b) & M32;
+    c->h[2] = (c->h[2] + cc) & M32;
+    c->h[3] = (c->h[3] + d) & M32;
+    c->h[4] = (c->h[4] + e) & M32;
+    c->h[5] = (c->h[5] + f) & M32;
+    c->h[6] = (c->h[6] + g) & M32;
+    c->h[7] = (c->h[7] + h) & M32;
 }
 
 void sha256_init(sha256_t *c)
 {
-    static const unsigned long iv[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
+    static const unsigned long iv[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                                        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     memcpy(c->h, iv, sizeof iv);
     c->total = 0;
     c->fill = 0;
@@ -115,8 +134,7 @@ int sha256_file(const char *path, char hex[65])
     unsigned char d[32], buf[1 << 15];
     size_t k;
     FILE *f = fopen(path, "rb");
-    if (!f)
-        return -1;
+    if (!f) return -1;
     sha256_init(&c);
     while ((k = fread(buf, 1, sizeof buf, f)) > 0)
         sha256_update(&c, buf, k);

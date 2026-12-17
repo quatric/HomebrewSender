@@ -12,7 +12,13 @@
 #include <zlib.h>
 
 static int failures;
-#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+#define CHECK(c)                                                                                                       \
+    do {                                                                                                               \
+        if (!(c)) {                                                                                                    \
+            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c);                                                        \
+            failures++;                                                                                                \
+        }                                                                                                              \
+    } while (0)
 
 typedef struct {
     int lfd, port;
@@ -32,14 +38,16 @@ static int rd(int fd, void *p, size_t n)
     unsigned char *c = (unsigned char *)p;
     while (n) {
         ssize_t r = recv(fd, c, n, 0);
-        if (r <= 0)
-            return -1;
+        if (r <= 0) return -1;
         c += r;
         n -= (size_t)r;
     }
     return 0;
 }
-static unsigned long le32(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned long)p[3] << 24); }
+static unsigned long le32(const unsigned char *p)
+{
+    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned long)p[3] << 24);
+}
 
 static void listen_on(mock_t *m)
 {
@@ -77,27 +85,25 @@ static void *net_server(void *arg)
     unsigned char w[4], *packed = NULL;
     size_t nlen, size, plen = 0;
     unsigned long reply;
-    if (rd(c, w, 4) || (nlen = le32(w)) >= sizeof m->name || rd(c, m->name, nlen) || rd(c, w, 4))
-        goto out;
+    if (rd(c, w, 4) || (nlen = le32(w)) >= sizeof m->name || rd(c, m->name, nlen) || rd(c, w, 4)) goto out;
     size = le32(w);
     reply = (unsigned long)(unsigned int)m->status;
-    w[0] = reply & 0xff; w[1] = (reply >> 8) & 0xff; w[2] = (reply >> 16) & 0xff; w[3] = (reply >> 24) & 0xff;
+    w[0] = reply & 0xff;
+    w[1] = (reply >> 8) & 0xff;
+    w[2] = (reply >> 16) & 0xff;
+    w[3] = (reply >> 24) & 0xff;
     send(c, w, 4, 0);
-    if (m->status != 0)
-        goto out;
+    if (m->status != 0) goto out;
     m->file = (unsigned char *)malloc(size + 1);
     m->filelen = size;
     packed = (unsigned char *)malloc(size + size / 100 + 1024);
     while (1) {
         uLongf outlen = (uLongf)size;
         size_t n;
-        if (plen && uncompress(m->file, &outlen, packed, (uLong)plen) == Z_OK && outlen == size)
-            break;
-        if (rd(c, w, 4))
-            goto out;
+        if (plen && uncompress(m->file, &outlen, packed, (uLong)plen) == Z_OK && outlen == size) break;
+        if (rd(c, w, 4)) goto out;
         n = le32(w);
-        if (rd(c, packed + plen, n))
-            goto out;
+        if (rd(c, packed + plen, n)) goto out;
         plen += n;
     }
     memset(w, 0, 4);
@@ -122,7 +128,11 @@ static unsigned char *payload(size_t n)
 }
 
 static double last_progress;
-static void on_progress(double f, void *ctx) { (void)ctx; last_progress = f; }
+static void on_progress(double f, void *ctx)
+{
+    (void)ctx;
+    last_progress = f;
+}
 
 static void test_wiiload(void)
 {
@@ -156,7 +166,10 @@ static void test_wiiload(void)
     CHECK(uncompress(out, &ol, got + 16, (uLong)plen) == Z_OK && ol == n && memcmp(out, data, n) == 0);
     CHECK(alen == 13 && memcmp(got + 16 + plen, "boot.dol\0a\0b\0", 13) == 0);
     CHECK(last_progress == 1.0);
-    free(out); free(m.buf); free(data); close(m.lfd);
+    free(out);
+    free(m.buf);
+    free(data);
+    close(m.lfd);
 }
 
 static void test_wiiload_long_args(void)
@@ -188,7 +201,9 @@ static void run_netloader(int is_3ds, const char *name, const char *args, const 
     CHECK(strcmp(m.name, name) == 0);
     CHECK(m.filelen == n && memcmp(m.file, data, n) == 0);
     CHECK(m.argvlen == want_len && memcmp(m.argv, want_argv, want_len) == 0);
-    free(m.file); free(data); close(m.lfd);
+    free(m.file);
+    free(data);
+    close(m.lfd);
 }
 
 static void test_rejected(void)
