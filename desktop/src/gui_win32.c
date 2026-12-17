@@ -26,13 +26,25 @@
 #define MAX_FILE (256u * 1024u * 1024u)
 
 enum {
-    ID_CONSOLE = 100, ID_HINT, ID_IP, ID_SCAN, ID_PORT, ID_ARGS, ID_FILE, ID_CHOOSE, ID_URL, ID_DOWNLOAD, ID_BAR,
-    ID_STATUS, ID_SEND
+    ID_CONSOLE = 100,
+    ID_HINT,
+    ID_IP,
+    ID_SCAN,
+    ID_PORT,
+    ID_ARGS,
+    ID_FILE,
+    ID_CHOOSE,
+    ID_URL,
+    ID_DOWNLOAD,
+    ID_BAR,
+    ID_STATUS,
+    ID_SEND
 };
 /* worker results, posted to the window */
 enum { WM_PROGRESS = WM_APP + 1, WM_SENT, WM_SCANNED, WM_DOWNLOADED };
 
-static HWND g_wnd, g_console, g_hint, g_ip, g_scan, g_port, g_args, g_file, g_choose, g_url, g_download, g_bar, g_status, g_send;
+static HWND g_wnd, g_console, g_hint, g_ip, g_scan, g_port, g_args, g_file, g_choose, g_url, g_download, g_bar,
+    g_status, g_send;
 static HFONT g_font;
 
 /* the system's message font (Segoe UI on Vista and later, Tahoma on XP), like other desktop programs */
@@ -43,10 +55,8 @@ static HFONT message_font(void)
     memset(&m, 0, sizeof m);
     m.cbSize = sizeof m;
     /* built for Windows XP, so the structure is XP's size, which Vista and later accept too */
-    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0))
-        m.cbSize = 0;
-    if (m.cbSize)
-        f = CreateFontIndirectW(&m.lfMessageFont);
+    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0)) m.cbSize = 0;
+    if (m.cbSize) f = CreateFontIndirectW(&m.lfMessageFont);
     return f ? f : (HFONT)GetStockObject(DEFAULT_GUI_FONT);
 }
 static unsigned char *g_data;
@@ -58,14 +68,12 @@ static volatile LONG g_busy;
 
 static void to_wide(const char *s, wchar_t *w, int n)
 {
-    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n))
-        w[0] = 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n)) w[0] = 0;
 }
 
 static void to_utf8(const wchar_t *w, char *s, int n)
 {
-    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL))
-        s[0] = 0;
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL)) s[0] = 0;
 }
 
 static void get_text(HWND h, char *out, int n)
@@ -109,8 +117,8 @@ static void reg_get(const char *name, char *out, DWORD n, const char *def)
 static void reg_set(const char *name, const char *v)
 {
     HKEY k;
-    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\quatric\\HomebrewSender", 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) ==
-        ERROR_SUCCESS) {
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\quatric\\HomebrewSender", 0, NULL, 0, KEY_WRITE, NULL, &k,
+                        NULL) == ERROR_SUCCESS) {
         RegSetValueExA(k, name, 0, REG_SZ, (const BYTE *)v, (DWORD)strlen(v) + 1);
         RegCloseKey(k);
     }
@@ -202,8 +210,7 @@ static const char *base_name(const char *p)
 {
     const char *s = strrchr(p, '\\');
     const char *t = strrchr(p, '/');
-    if (t && (!s || t > s))
-        s = t;
+    if (t && (!s || t > s)) s = t;
     return s ? s + 1 : p;
 }
 
@@ -242,12 +249,12 @@ static void choose(void)
     memset(&o, 0, sizeof o);
     o.lStructSize = sizeof o;
     o.hwndOwner = g_wnd;
-    o.lpstrFilter = L"Homebrew (*.dol;*.elf;*.rpx;*.wuhb;*.3dsx;*.nro)\0*.dol;*.elf;*.rpx;*.wuhb;*.3dsx;*.nro\0All files\0*.*\0";
+    o.lpstrFilter =
+        L"Homebrew (*.dol;*.elf;*.rpx;*.wuhb;*.3dsx;*.nro)\0*.dol;*.elf;*.rpx;*.wuhb;*.3dsx;*.nro\0All files\0*.*\0";
     o.lpstrFile = path;
     o.nMaxFile = MAX_PATH;
     o.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_EXPLORER;
-    if (GetOpenFileNameW(&o))
-        take_file(path);
+    if (GetOpenFileNameW(&o)) take_file(path);
 }
 
 /* ---- workers ---- */
@@ -270,8 +277,7 @@ typedef struct {
 static void post_result(UINT msg, int ok, const char *text)
 {
     result_t *r = (result_t *)calloc(1, sizeof *r);
-    if (!r)
-        return;
+    if (!r) return;
     r->ok = ok;
     snprintf(r->text, sizeof r->text, "%s", text ? text : "");
     PostMessageW(g_wnd, msg, 0, (LPARAM)r);
@@ -282,8 +288,7 @@ static void progress_cb(double f, void *ctx)
     static DWORD last;
     DWORD now = GetTickCount();
     (void)ctx;
-    if (f < 1.0 && now - last < 50)
-        return;
+    if (f < 1.0 && now - last < 50) return;
     last = now;
     PostMessageW(g_wnd, WM_PROGRESS, (WPARAM)(int)(f * 1000.0), 0);
 }
@@ -292,7 +297,8 @@ static DWORD WINAPI send_thread(LPVOID arg)
 {
     job_t *j = (job_t *)arg;
     char err[HBS_ERRLEN] = "";
-    int rc = hbs_send(j->host, j->port, j->proto, j->data, j->len, j->name, j->args, progress_cb, NULL, err, sizeof err);
+    int rc =
+        hbs_send(j->host, j->port, j->proto, j->data, j->len, j->name, j->args, progress_cb, NULL, err, sizeof err);
     post_result(WM_SENT, rc == 0, err);
     free(j->data);
     free(j);
@@ -318,8 +324,7 @@ static DWORD WINAPI download_thread(LPVOID arg)
             char *path = strstr(j->url, "://"), *slash;
             r->ok = 1;
             path = path ? strchr(path + 3, '/') : NULL;
-            if ((q = path ? strpbrk(path, "?#") : NULL) != NULL)
-                *q = 0;
+            if ((q = path ? strpbrk(path, "?#") : NULL) != NULL) *q = 0;
             slash = path ? strrchr(path, '/') : NULL;
             snprintf(r->name, sizeof r->name, "%s", slash && slash[1] ? slash + 1 : "download");
         } else {
@@ -334,8 +339,7 @@ static DWORD WINAPI download_thread(LPVOID arg)
 static void start(LPTHREAD_START_ROUTINE fn, void *arg)
 {
     HANDLE h = CreateThread(NULL, 0, fn, arg, 0, NULL);
-    if (h)
-        CloseHandle(h);
+    if (h) CloseHandle(h);
 }
 
 static void do_send(void)
@@ -343,8 +347,7 @@ static void do_send(void)
     job_t *j;
     char host[256], port[16];
     int p, i = selected();
-    if (g_busy || !g_data)
-        return;
+    if (g_busy || !g_data) return;
     get_text(g_ip, host, sizeof host);
     get_text(g_port, port, sizeof port);
     p = atoi(port);
@@ -358,8 +361,7 @@ static void do_send(void)
         return;
     }
     j = (job_t *)calloc(1, sizeof *j);
-    if (!j)
-        return;
+    if (!j) return;
     snprintf(j->host, sizeof j->host, "%s", host);
     snprintf(j->name, sizeof j->name, "%s", g_name);
     get_text(g_args, j->args, sizeof j->args);
@@ -388,12 +390,10 @@ static void do_scan(void)
 {
     char port[16];
     int p;
-    if (g_busy)
-        return;
+    if (g_busy) return;
     get_text(g_port, port, sizeof port);
     p = atoi(port);
-    if (p < 1 || p > 65535)
-        p = HBS_CONSOLES[selected()].port;
+    if (p < 1 || p > 65535) p = HBS_CONSOLES[selected()].port;
     set_busy(1);
     {
         char t[200];
@@ -406,11 +406,9 @@ static void do_scan(void)
 static void do_download(void)
 {
     job_t *j;
-    if (g_busy)
-        return;
+    if (g_busy) return;
     j = (job_t *)calloc(1, sizeof *j);
-    if (!j)
-        return;
+    if (!j) return;
     get_text(g_url, j->url, sizeof j->url);
     if (!j->url[0]) {
         free(j);
@@ -462,7 +460,8 @@ static void build(void)
     g_args = make(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, WS_EX_CLIENTEDGE, F, 146, R - F, 22, ID_ARGS);
 
     label(L"File", L, 188, 76);
-    g_file = make(L"STATIC", L"Drop a file here, or choose one", SS_LEFT | SS_PATHELLIPSIS, 0, F, 191, 262, 18, ID_FILE);
+    g_file =
+        make(L"STATIC", L"Drop a file here, or choose one", SS_LEFT | SS_PATHELLIPSIS, 0, F, 191, 262, 18, ID_FILE);
     g_choose = make(L"BUTTON", L"Choose...", BS_PUSHBUTTON | WS_TABSTOP, 0, 366, 186, 102, 24, ID_CHOOSE);
 
     label(L"Link", L, 228, 76);
@@ -498,12 +497,17 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_CONSOLE:
-            if (HIWORD(wp) == CBN_SELCHANGE)
-                console_changed();
+            if (HIWORD(wp) == CBN_SELCHANGE) console_changed();
             break;
-        case ID_SCAN: do_scan(); break;
-        case ID_CHOOSE: choose(); break;
-        case ID_DOWNLOAD: do_download(); break;
+        case ID_SCAN:
+            do_scan();
+            break;
+        case ID_CHOOSE:
+            choose();
+            break;
+        case ID_DOWNLOAD:
+            do_download();
+            break;
         case ID_SEND:
         case IDOK:
             if (GetFocus() == g_url)
@@ -515,8 +519,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         return 0;
     case WM_DROPFILES: {
         wchar_t path[MAX_PATH];
-        if (!g_busy && DragQueryFileW((HDROP)wp, 0, path, MAX_PATH))
-            take_file(path);
+        if (!g_busy && DragQueryFileW((HDROP)wp, 0, path, MAX_PATH)) take_file(path);
         DragFinish((HDROP)wp);
         return 0;
     }
@@ -586,7 +589,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     crash_report_init();
     WNDCLASSW wc;
     INITCOMMONCONTROLSEX icc;
-    RECT r = { 0, 0, 480, 396 };
+    RECT r = {0, 0, 480, 396};
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     MSG msg;
     int argc, i;
@@ -609,10 +612,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     RegisterClassW(&wc);
 
     AdjustWindowRect(&r, style, FALSE);
-    g_wnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"HomebrewSender", L"Homebrew Sender", style, CW_USEDEFAULT, CW_USEDEFAULT,
-                            r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL);
-    if (!g_wnd)
-        return 1;
+    g_wnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"HomebrewSender", L"Homebrew Sender", style, CW_USEDEFAULT,
+                            CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL);
+    if (!g_wnd) return 1;
     build();
     set_file(NULL, NULL, 0);
     ShowWindow(g_wnd, show);
@@ -623,8 +625,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         take_file(argv[i]);
         break;
     }
-    if (argv)
-        LocalFree(argv);
+    if (argv) LocalFree(argv);
 
     upd_win_start(g_wnd, APP_NAME);
 

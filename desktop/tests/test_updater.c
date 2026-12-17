@@ -11,7 +11,8 @@ int main(void)
     assert(upd_newer("v1.2.0", "1.1.1") && upd_newer("1.0", "0.99.9") && upd_newer("v1.1.10", "1.1.9"));
     assert(!upd_newer("1.1.1", "1.1.1") && !upd_newer("1.1.0", "1.1.1"));
     assert(!upd_newer("latest", "0.1") && !upd_newer("0.2", "0.0.0-dev") && !upd_newer("1.2-rc1", "1.1"));
-    assert(upd_tag_from_url("https://github.com/quatric/X/releases/tag/v0.5.5", tag, sizeof tag) && !strcmp(tag, "v0.5.5"));
+    assert(upd_tag_from_url("https://github.com/quatric/X/releases/tag/v0.5.5", tag, sizeof tag) &&
+           !strcmp(tag, "v0.5.5"));
     assert(!upd_tag_from_url("https://github.com/quatric/X/releases", tag, sizeof tag));
     assert(!upd_tag_from_url("https://github.com/quatric/X/releases/tag/v1;rm", tag, sizeof tag));
     assert(upd_asset_name("X", name, sizeof name) && strstr(name, "X-") == name);
@@ -44,14 +45,13 @@ int main(void)
     /* SHA256SUMS.txt: the right file with the right digest, nothing else */
     {
         const char *abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        const char *sums =
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  other.zip\n"
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  App-linux.tar.gz\n"
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *App-win.zip\r\n";
+        const char *sums = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  other.zip\n"
+                           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  App-linux.tar.gz\n"
+                           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad *App-win.zip\r\n";
         assert(upd_sums_match(sums, "App-linux.tar.gz", abc));
         assert(upd_sums_match(sums, "App-win.zip", abc));
-        assert(!upd_sums_match(sums, "other.zip", abc));      /* listed with a different digest */
-        assert(!upd_sums_match(sums, "App-linux", abc));      /* a prefix of a name is not the name */
+        assert(!upd_sums_match(sums, "other.zip", abc)); /* listed with a different digest */
+        assert(!upd_sums_match(sums, "App-linux", abc)); /* a prefix of a name is not the name */
         assert(!upd_sums_match(sums, "missing.zip", abc));
         assert(!upd_sums_match("", "App-linux.tar.gz", abc));
     }

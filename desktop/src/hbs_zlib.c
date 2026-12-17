@@ -4,8 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define BLOCK 65535u       /* input bytes per block (the stored block limit) */
-#define WINDOW 32768u
+#define BLOCK     65535u /* input bytes per block (the stored block limit) */
+#define WINDOW    32768u
 #define HASH_BITS 15
 #define MAX_CHAIN 12
 #define MIN_MATCH 3
@@ -17,10 +17,15 @@ size_t hbs_zlib_bound(size_t len)
     return len + 5 * (len / BLOCK + 1) + 6 + 16;
 }
 
-static const uint16_t len_base[29] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 };
-static const uint8_t len_extra[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 };
-static const uint16_t dist_base[30] = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
-static const uint8_t dist_extra[30] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 };
+static const uint16_t len_base[29] = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
+                                      31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+static const uint8_t len_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+                                      2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+static const uint16_t dist_base[30] = {1,    2,    3,    4,    5,    7,    9,    13,    17,    25,
+                                       33,   49,   65,   97,   129,  193,  257,  385,   513,   769,
+                                       1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+static const uint8_t dist_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
+                                       6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
 static int len_code(int len)
 {
@@ -85,8 +90,8 @@ static int litlen_bits(int sym)
 }
 
 typedef struct {
-    uint16_t len;  /* 0 for a literal */
-    uint16_t val;  /* the byte, or the distance */
+    uint16_t len; /* 0 for a literal */
+    uint16_t val; /* the byte, or the distance */
 } token_t;
 
 static uint32_t adler32(const unsigned char *p, size_t n)
@@ -160,13 +165,11 @@ size_t hbs_zlib_compress(const unsigned char *in, size_t len, unsigned char *out
                     if ((int)l > best) {
                         best = (int)l;
                         bestd = (int)(p - (size_t)cand);
-                        if (l == maxl)
-                            break;
+                        if (l == maxl) break;
                     }
                     {
                         int32_t nx = prev[(size_t)cand & (WINDOW - 1)];
-                        if (nx >= cand)
-                            break;
+                        if (nx >= cand) break;
                         cand = nx;
                     }
                 }
@@ -203,7 +206,7 @@ size_t hbs_zlib_compress(const unsigned char *in, size_t len, unsigned char *out
 
         if ((bitcount + 7) / 8 < (unsigned long)(end - start) + 5) {
             /* a fixed Huffman block */
-            put_bits(&b, (uint32_t)final, 1);
+            put_bits(&b, (uint32_t) final, 1);
             put_bits(&b, 1, 2);
             for (i = 0; i < ntok; i++) {
                 if (tok[i].len == 0) {
@@ -211,21 +214,18 @@ size_t hbs_zlib_compress(const unsigned char *in, size_t len, unsigned char *out
                 } else {
                     int lc = len_code(tok[i].len), dc = dist_code(tok[i].val);
                     put_litlen(&b, 257 + lc);
-                    if (len_extra[lc])
-                        put_bits(&b, (uint32_t)(tok[i].len - len_base[lc]), len_extra[lc]);
+                    if (len_extra[lc]) put_bits(&b, (uint32_t)(tok[i].len - len_base[lc]), len_extra[lc]);
                     put_bits(&b, reverse((uint32_t)dc, 5), 5);
-                    if (dist_extra[dc])
-                        put_bits(&b, (uint32_t)(tok[i].val - dist_base[dc]), dist_extra[dc]);
+                    if (dist_extra[dc]) put_bits(&b, (uint32_t)(tok[i].val - dist_base[dc]), dist_extra[dc]);
                 }
             }
             put_litlen(&b, 256);
         } else {
             /* a stored block */
             size_t n = end - start;
-            put_bits(&b, (uint32_t)final, 1);
+            put_bits(&b, (uint32_t) final, 1);
             put_bits(&b, 0, 2);
-            if (b.cnt)
-                put_bits(&b, 0, 8 - b.cnt); /* to the byte boundary */
+            if (b.cnt) put_bits(&b, 0, 8 - b.cnt); /* to the byte boundary */
             b.out[b.n++] = (unsigned char)(n & 0xff);
             b.out[b.n++] = (unsigned char)(n >> 8);
             b.out[b.n++] = (unsigned char)(~n & 0xff);
@@ -235,8 +235,7 @@ size_t hbs_zlib_compress(const unsigned char *in, size_t len, unsigned char *out
         }
         pos = end;
     }
-    if (b.cnt)
-        put_bits(&b, 0, 8 - b.cnt);
+    if (b.cnt) put_bits(&b, 0, 8 - b.cnt);
     {
         uint32_t a = adler32(in, len);
         b.out[b.n++] = (unsigned char)(a >> 24);
