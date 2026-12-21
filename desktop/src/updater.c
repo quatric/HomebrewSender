@@ -188,7 +188,13 @@ static int verify_download(const upd_t *u, const char *path, char *err, int errl
         say(err, errlen, "Could not get the checksums to verify %s.", u->asset);
         return 1;
     }
-    sums = (unsigned char *)realloc(sums, n + 1);
+    unsigned char *text = (unsigned char *)realloc(sums, n + 1);
+    if (!text) {
+        free(sums);
+        say(err, errlen, "Out of memory verifying %s.", u->asset);
+        return 1;
+    }
+    sums = text;
     sums[n] = 0;
     ok = sha256_file(path, hex) == 0 && upd_sums_match((const char *)sums, u->asset, hex);
     free(sums);
