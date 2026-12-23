@@ -6,6 +6,8 @@ plugins {
 
 // Set by the release workflow from the tag (1.2.3); local builds are 1.0.
 val releaseVersion: String? = System.getenv("VERSION")
+// The release signing key, which only CI and the maintainer have.
+val keystorePath: String? = System.getenv("ANDROID_KEYSTORE_FILE")
 
 android {
     namespace = "com.quatricsoftware.homebrewsender"
@@ -20,6 +22,17 @@ android {
         versionName = releaseVersion ?: "1.0"
     }
 
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = "homebrewsender"
+                keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Only the released app reports crashes, not test runs.
@@ -30,8 +43,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so CI produces an installable APK.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the release key (forks, local builds) the debug key still gives an installable APK.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

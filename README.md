@@ -31,7 +31,7 @@ Your files are never uploaded anywhere (see [Crash reports](#crash-reports) for 
 | `HomebrewSender-<x86_64, x86, aarch64>-windows-setup.exe` | Win32 installer; x86 and x86_64 run on Windows XP and later |
 | `HomebrewSender-<x86_64, x86, aarch64>-windows-gnu.zip` | the same app without an installer |
 | `HomebrewSender-<target>-linux-gnu.tar.gz` / `-linux-musl.tar.gz` | X11 (also on Wayland through XWayland), x86_64, x86, aarch64 and armhf |
-| `HomebrewSender-<version>.apk` | Android 7.0 or later |
+| `HomebrewSender-<version>.apk` | Android 7.0 or later (to update from 1.2.3 or older, uninstall first: the signing key changed) |
 | `HomebrewSender-<version>.ipa` | iOS 16 or later; unsigned, so sign it yourself or sideload it with a tool that does |
 
 Drag a file onto the window or pick one; downloading from a link works for `http` links only. The macOS apps are ad-hoc
