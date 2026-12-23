@@ -22,7 +22,7 @@ jobs:
 
   # Universal 2 (Intel + Apple silicon), macOS 10.9 and later
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
       - run: make -C desktop test
