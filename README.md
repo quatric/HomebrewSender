@@ -31,6 +31,8 @@ Your files are never uploaded anywhere (see [Crash reports](#crash-reports) for 
 | `HomebrewSender-<x86_64, x86, aarch64>-windows-setup.exe` | Win32 installer; x86 and x86_64 run on Windows XP and later |
 | `HomebrewSender-<x86_64, x86, aarch64>-windows-gnu.zip` | the same app without an installer |
 | `HomebrewSender-<target>-linux-gnu.tar.gz` / `-linux-musl.tar.gz` | X11 (also on Wayland through XWayland), x86_64, x86, aarch64 and armhf |
+| `HomebrewSender-<version>.apk` | Android 7.0 or later |
+| `HomebrewSender-<version>.ipa` | iOS 16 or later; unsigned, so sign it yourself or sideload it with a tool that does |
 
 Drag a file onto the window or pick one; downloading from a link works for `http` links only. The macOS apps are ad-hoc
 signed, not notarized: open them with right-click › Open the first time. The Linux app asks for files with `zenity` or
@@ -57,7 +59,7 @@ build uses llvm-mingw's msvcrt toolchain and checks that the programs do not nee
 lacks.
 
 Pushing a tag such as `v1.2.0` builds everything with GitHub Actions (`.github/workflows/desktop.yml`) and publishes the
-installers, zips and `SHA256SUMS.txt` as a release.
+installers, zips, APK, IPA and `SHA256SUMS.txt` as a release.
 
 ## Crash reports
 When the app crashes, an anonymous crash report goes to the developer's [Sentry](https://sentry.io), so the crash can be fixed:

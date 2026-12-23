@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Set by the release workflow from the tag (1.2.3); local builds are 1.0.
+val releaseVersion: String? = System.getenv("VERSION")
+
 android {
     namespace = "com.quatricsoftware.homebrewsender"
     compileSdk = 35
@@ -12,8 +15,9 @@ android {
         applicationId = "com.quatricsoftware.homebrewsender"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // 1.2.3 -> 10203, so each release installs over the one before.
+        versionCode = releaseVersion?.split(".")?.fold(0) { code, part -> code * 100 + part.toInt() } ?: 1
+        versionName = releaseVersion ?: "1.0"
     }
 
     buildTypes {
