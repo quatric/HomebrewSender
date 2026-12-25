@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var selectedFileName: String = ""
     @State private var selectedFileSize: Int = 0
     @State private var sharedFileURL: URL?
+    @State private var shareID = UUID()
 
     @State private var isShowingSettings = false
 
@@ -247,6 +248,7 @@ struct ContentView: View {
         selectedFileName = ""
         selectedFileSize = 0
         sharedFileURL = nil
+        shareID = UUID()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("shared", isDirectory: true)
         try? FileManager.default.removeItem(at: dir)
     }
@@ -261,9 +263,19 @@ struct ContentView: View {
         // Keep a temp copy so the loaded file can be shared from inside the app.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("shared", isDirectory: true)
         try? FileManager.default.removeItem(at: dir)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let copy = dir.appendingPathComponent(safeName)
-        sharedFileURL = (try? data.write(to: copy)) != nil ? copy : nil
+        sharedFileURL = nil
+        let id = UUID()
+        shareID = id
+        let folder = dir.appendingPathComponent(id.uuidString, isDirectory: true)
+        let copy = folder.appendingPathComponent(safeName)
+        // Written off the main thread: a large file would otherwise freeze the app.
+        Task {
+            let written = await Task.detached(priority: .utility) {
+                (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil
+                    && (try? data.write(to: copy)) != nil
+            }.value
+            if written, shareID == id { sharedFileURL = copy }
+        }
     }
 
     /// Reads a (possibly security-scoped / iCloud) file off the main thread using file coordination.
