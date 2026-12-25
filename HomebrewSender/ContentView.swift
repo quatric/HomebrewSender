@@ -286,7 +286,7 @@ struct ContentView: View {
             var coordError: NSError?
             var result: Result<Data, Error>?
             NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { readURL in
-                result = Result { try Data(contentsOf: readURL) }
+                result = Result { try Data(contentsOf: readURL, options: .mappedIfSafe) }
             }
             if let coordError { throw coordError }
             guard let result else { throw CocoaError(.fileReadUnknown) }
